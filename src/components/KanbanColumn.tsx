@@ -208,16 +208,21 @@ export function KanbanColumn({
                   exit={{ opacity: 0, height: 0 }}
                   className="mt-1.5 space-y-2 overflow-hidden"
                 >
-                  {completedTasks.map((task) => (
-                    <TaskCard
-                      key={task.id}
-                      task={task}
-                      onToggleComplete={onToggleComplete}
-                      onEdit={onEditTask}
-                      onDelete={onDeleteTask}
-                      showDateBadge={isOverdue}
-                    />
-                  ))}
+                  <SortableContext
+                    items={completedTasks.map((t) => t.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {completedTasks.map((task) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        onToggleComplete={onToggleComplete}
+                        onEdit={onEditTask}
+                        onDelete={onDeleteTask}
+                        showDateBadge={isOverdue}
+                      />
+                    ))}
+                  </SortableContext>
                 </motion.div>
               )}
             </AnimatePresence>

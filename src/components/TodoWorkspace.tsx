@@ -521,6 +521,10 @@ export function TodoWorkspace() {
     const activeId = String(active.id);
     const overId = String(over.id);
 
+    const dragged = tasksRef.current.find((t) => t.id === activeId);
+    // Keep completed tasks untouched during hover so they don't flicker out of the drawer before drop
+    if (!dragged || dragged.completed) return;
+
     const activeCol = findColumnOfId(activeId);
     const overCol = findColumnOfId(overId);
 
@@ -548,18 +552,28 @@ export function TodoWorkspace() {
     const activeId = String(active.id);
     const overId = String(over.id);
 
+    const dragged = tasksRef.current.find((t) => t.id === activeId);
+    if (!dragged) return;
+
     const targetCol = findColumnOfId(overId);
     if (!targetCol || targetCol === "OVERDUE") return;
 
+    const overTask = tasksRef.current.find((t) => t.id === overId);
+    // If a completed task is dropped back onto another completed task, keep it completed
+    if (dragged.completed && overTask?.completed) {
+      return;
+    }
+
+    const restoringFromCompleted = dragged.completed;
     const { bucket, dueDate } = parseColumnId(targetCol);
     const now = new Date().toISOString();
 
     setTasks((prev) => {
-      // Collect active tasks inside target column in order
+      // Collect active tasks inside target column in order (include the dragged task if restoring)
       const colTasks = prev
         .filter(
           (t) =>
-            !t.completed &&
+            (t.id === activeId || !t.completed) &&
             getColumnIdForTask(
               t.id === activeId ? bucket : t.bucket,
               t.id === activeId ? dueDate : t.dueDate
@@ -586,6 +600,8 @@ export function TodoWorkspace() {
             ...t,
             bucket: t.id === activeId ? bucket : t.bucket,
             dueDate: t.id === activeId ? dueDate : t.dueDate,
+            completed: t.id === activeId ? false : t.completed,
+            completedAt: t.id === activeId ? null : t.completedAt,
             position: posMap.get(t.id)!,
             updatedAt: now,
           };
@@ -593,6 +609,16 @@ export function TodoWorkspace() {
         return t;
       });
     });
+
+    if (restoringFromCompleted) {
+      const colLabel =
+        targetCol === "WEEKLY"
+          ? "Weekly"
+          : dueDate
+            ? formatShortDate(dueDate)
+            : "active list";
+      toast(`Task restored to ${colLabel}`);
+    }
   };
 
   const openEditModal = useCallback((task: TaskItem) => {
