@@ -698,7 +698,7 @@ export function TodoWorkspace() {
                   ? `Synced with SQLite at ${lastSyncedAt.toLocaleTimeString()}`
                   : "In-memory ready"
             }
-            className={`hidden md:inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11.5px] transition-colors cursor-pointer ${
+            className={`hidden md:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
               syncError
                 ? "border-[#dc4c3e]/40 bg-[#dc4c3e]/10 text-[#ff7066]"
                 : dirtyCount > 0
@@ -729,7 +729,7 @@ export function TodoWorkspace() {
             <button
               type="button"
               onClick={() => setDisplayMenuOpen((o) => !o)}
-              className="flex items-center gap-1.5 rounded-md border border-[#323232] bg-[#252525] px-2.5 py-1.5 text-[12.5px] font-medium text-[#cfcfcf] hover:bg-[#303030] hover:text-white transition-colors cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#323232] bg-[#252525] px-2.5 text-[12.5px] font-medium text-[#cfcfcf] hover:bg-[#303030] hover:text-white transition-colors cursor-pointer"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Display</span>
@@ -793,7 +793,7 @@ export function TodoWorkspace() {
             type="button"
             whileTap={{ scale: 0.95 }}
             onClick={openQuickAdd}
-            className="flex items-center gap-1.5 rounded-lg bg-[#dc4c3e] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#dc4c3e] px-3 text-[12.5px] font-semibold text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span className="hidden sm:inline">Add task</span>
