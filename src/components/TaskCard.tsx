@@ -58,10 +58,12 @@ export function TaskCard({
   });
 
   const style: React.CSSProperties = isOverlay
-    ? {}
+    ? { WebkitTouchCallout: "none", WebkitUserSelect: "none" }
     : {
         transform: CSS.Transform.toString(transform),
         transition,
+        WebkitTouchCallout: "none",
+        WebkitUserSelect: "none",
       };
 
   const priorityMeta = PRIORITY_META[task.priority] ?? PRIORITY_META[4];

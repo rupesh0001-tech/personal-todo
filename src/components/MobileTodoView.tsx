@@ -7,7 +7,7 @@ import {
   DragMoveEvent,
   DragOverlay,
   DragStartEvent,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   closestCorners,
   useDroppable,
@@ -148,10 +148,10 @@ export function MobileTodoView({
   const currentDayKey = dayKeys[dayIndex] ?? todayKey;
   const currentHeader = formatColumnHeader(currentDayKey);
 
-  // Press-and-hold anywhere on any task card to lift & drag between Weekly <-> Today
+  // MouseSensor for desktop/web, TouchSensor for mobile — never PointerSensor+TouchSensor together!
   const sensors = useSensors(
-    useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 8 } }),
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } })
   );
 
   const goToDay = (nextIdx: number) => {
