@@ -47,6 +47,7 @@ import {
   playToggleSound,
 } from "@/lib/sounds";
 import { ReminderModal } from "./ReminderModal";
+import { apiUrl } from "@/lib/api";
 
 type ListTab = "active" | "completed" | "trash";
 
@@ -369,7 +370,7 @@ export function RemindersView({
       // Ignore parse errors
     }
 
-    fetch("/api/reminders")
+    fetch(apiUrl("/api/reminders"))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { reminders: ReminderItem[] } | null) => {
         if (
@@ -400,7 +401,7 @@ export function RemindersView({
 
       if (!keepalive) setSyncing(true);
       try {
-        const res = await fetch("/api/reminders/sync", {
+        const res = await fetch(apiUrl("/api/reminders/sync"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ upserts, deletedIds }),

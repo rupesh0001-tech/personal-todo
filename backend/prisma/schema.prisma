@@ -1,0 +1,39 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String    @default("")
+  bucket      String    @default("DATE") // "WEEKLY" | "DATE"
+  dueDate     String?   // YYYY-MM-DD when bucket === "DATE"
+  priority    Int       @default(4) // 1..4
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  position    Int       @default(0)
+  label       String    @default("Inbox")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Reminder {
+  id                  String    @id @default(cuid())
+  title               String
+  description         String?
+  deadline            DateTime?
+  customNotifyMinutes String    @default("[]") // JSON array of minutes from midnight
+  useDefaultTimes     Boolean   @default(true)
+  status              String    @default("active") // "active" | "completed" | "trashed"
+  completedAt         DateTime?
+  trashedAt           DateTime?
+  sortOrder           Int       @default(0)
+  notifyStartDate     String?   // YYYY-MM-DD
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}

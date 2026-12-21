@@ -51,6 +51,7 @@ import {
   setSoundsEnabled,
 } from "@/lib/sounds";
 import { formatMinutes, timeInputToMinutes } from "@/lib/reminders";
+import { apiUrl } from "@/lib/api";
 import { KanbanColumn } from "./KanbanColumn";
 import { CalendarView } from "./CalendarView";
 import { RemindersView } from "./RemindersView";
@@ -152,7 +153,7 @@ export function TodoWorkspace() {
       // Ignore parse error
     }
 
-    fetch("/api/tasks")
+    fetch(apiUrl("/api/tasks"))
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch");
         return res.json();
@@ -189,7 +190,7 @@ export function TodoWorkspace() {
 
       if (!options?.silent) setSyncing(true);
       try {
-        const res = await fetch("/api/tasks/sync", {
+        const res = await fetch(apiUrl("/api/tasks/sync"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ upserts, deletedIds }),
