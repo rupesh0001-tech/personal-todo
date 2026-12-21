@@ -13,6 +13,9 @@ const defaultOrigins = [
   "https://localhost",
   "http://localhost",
   "capacitor://localhost",
+  "tauri://localhost",
+  "http://tauri.localhost",
+  "https://tauri.localhost",
 ];
 
 const allowedOrigins = Array.from(
