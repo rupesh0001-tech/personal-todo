@@ -688,10 +688,11 @@ export function RemindersView({
               setModalMode("create");
               setModalOpen(true);
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#dc4c3e] px-3 text-[12.5px] font-semibold text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
+            aria-label="Add reminder"
+            title="Add reminder"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#dc4c3e] text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>Add reminder</span>
           </button>
         </div>
       </div>

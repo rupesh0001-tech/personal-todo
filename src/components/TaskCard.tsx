@@ -74,34 +74,27 @@ export function TaskCard({
     <div
       ref={isOverlay ? undefined : setNodeRef}
       style={style}
+      {...(isOverlay ? {} : attributes)}
+      {...(isOverlay ? {} : listeners)}
       className={`group relative rounded-[10px] border transition-colors duration-150 select-none ${
         isOverlay
           ? "bg-[#2e2e2e] border-[#525252] shadow-[0_18px_40px_rgba(0,0,0,0.55)] rotate-[1.8deg] scale-[1.03] cursor-grabbing z-50"
           : isDragging
             ? "opacity-30 bg-[#262626] border-dashed border-[#dc4c3e]/60"
-            : "bg-[#262626] hover:bg-[#2c2c2c] border-[#353535] hover:border-[#464646]"
+            : "bg-[#262626] hover:bg-[#2c2c2c] border-[#353535] hover:border-[#464646] cursor-grab active:cursor-grabbing touch-manipulation"
       }`}
     >
       <div
-        className="flex items-start gap-2 px-2.5 py-2.5"
+        className="flex items-start gap-2.5 px-3 py-2.5"
         onClick={(e) => {
           if (isOverlay) return;
           if ((e.target as HTMLElement).closest("button")) return;
           onEdit(task);
         }}
       >
-        {/* Dedicated touch-safe drag handle so drag never fights swipe/scroll */}
+        {/* Subtle desktop drag cue (dragging works anywhere on the card!) */}
         {!isOverlay && (
-          <button
-            type="button"
-            data-drag-handle="true"
-            aria-label="Drag task"
-            {...attributes}
-            {...listeners}
-            className="mt-[2px] -ml-1 flex h-5 w-4 shrink-0 items-center justify-center rounded text-[#5c5c5c] hover:text-[#bcbcbc] active:text-white touch-none cursor-grab active:cursor-grabbing"
-          >
-            <GripVertical className="h-3.5 w-3.5" />
-          </button>
+          <GripVertical className="mt-[3px] -ml-1 hidden md:block h-3.5 w-3.5 shrink-0 text-[#525252] group-hover:text-[#9a9a9a] transition-colors pointer-events-none" />
         )}
 
         {/* Todoist-style circular priority checkbox */}

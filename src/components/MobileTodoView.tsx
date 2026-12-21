@@ -59,6 +59,21 @@ interface MobileTodoViewProps {
 const TOTAL_DAYS = 14;
 const SPLIT_STORAGE_KEY = "taskflow_weekly_split_v1";
 
+const slideVariants = {
+  enter: (dir: number) => ({
+    x: dir > 0 ? 48 : -48,
+    opacity: 0,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+  },
+  exit: (dir: number) => ({
+    x: dir > 0 ? -48 : 48,
+    opacity: 0,
+  }),
+};
+
 function DroppableZone({
   id,
   children,
@@ -96,6 +111,7 @@ export function MobileTodoView({
 }: MobileTodoViewProps) {
   const [subView, setSubView] = useState<"tasks" | "calendar">("tasks");
   const [dayIndex, setDayIndex] = useState(0);
+  const [direction, setDirection] = useState<1 | -1>(1);
   const [activeTask, setActiveTask] = useState<TaskItem | null>(null);
   const [edgeHint, setEdgeHint] = useState<"left" | "right" | null>(null);
   const [weeklyPct, setWeeklyPct] = useState(38);
@@ -105,7 +121,6 @@ export function MobileTodoView({
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const resizingRef = useRef(false);
 
-  // Restore user's preferred Weekly / Today height split
   useEffect(() => {
     try {
       const saved = Number(localStorage.getItem(SPLIT_STORAGE_KEY));
@@ -133,10 +148,19 @@ export function MobileTodoView({
   const currentDayKey = dayKeys[dayIndex] ?? todayKey;
   const currentHeader = formatColumnHeader(currentDayKey);
 
+  // Press-and-hold anywhere on any task card to lift & drag between Weekly <-> Today
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 100, tolerance: 8 } })
+    useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 8 } }),
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
+
+  const goToDay = (nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(TOTAL_DAYS - 1, nextIdx));
+    if (clamped === dayIndex) return;
+    setDirection(clamped > dayIndex ? 1 : -1);
+    setDayIndex(clamped);
+    playToggleSound();
+  };
 
   const { weeklyActive, overdueActive, currentDayActive, currentDayDone } = useMemo(() => {
     const sorted = [...tasks].sort((a, b) => a.position - b.position);
@@ -183,8 +207,7 @@ export function MobileTodoView({
     if (!resizingRef.current || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const rawPct = ((e.clientY - rect.top) / rect.height) * 100;
-    const clamped = Math.max(16, Math.min(64, rawPct));
-    setWeeklyPct(clamped);
+    setWeeklyPct(Math.max(16, Math.min(64, rawPct)));
   };
 
   const handleDividerPointerUp = (e: React.PointerEvent) => {
@@ -199,6 +222,7 @@ export function MobileTodoView({
   };
 
   const handleDragStart = (event: DragStartEvent) => {
+    swipeStartRef.current = null;
     const found = tasks.find((t) => t.id === event.active.id);
     if (found) setActiveTask(found);
   };
@@ -209,14 +233,15 @@ export function MobileTodoView({
     const centerX = rect.left + rect.width / 2;
     const width = window.innerWidth;
 
-    const nearRight = centerX > width - 60 && dayIndex < TOTAL_DAYS - 1;
-    const nearLeft = centerX < 60 && dayIndex > 0;
+    const nearRight = centerX > width - 56 && dayIndex < TOTAL_DAYS - 1;
+    const nearLeft = centerX < 56 && dayIndex > 0;
 
     if (nearRight) {
       if (edgeHint !== "right") {
         clearEdgeTimer();
         setEdgeHint("right");
         edgeTimerRef.current = setTimeout(() => {
+          setDirection(1);
           setDayIndex((idx) => Math.min(TOTAL_DAYS - 1, idx + 1));
           playToggleSound();
           setEdgeHint(null);
@@ -228,6 +253,7 @@ export function MobileTodoView({
         clearEdgeTimer();
         setEdgeHint("left");
         edgeTimerRef.current = setTimeout(() => {
+          setDirection(-1);
           setDayIndex((idx) => Math.max(0, idx - 1));
           playToggleSound();
           setEdgeHint(null);
@@ -266,11 +292,11 @@ export function MobileTodoView({
     }
   };
 
-  // Smooth horizontal swipe on the Day section ONLY (Weekly stays pinned!)
+  // Symmetric horizontal swipe on the Day section ONLY (Weekly stays pinned!)
   const handleSwipeStart = (e: React.TouchEvent) => {
     if (activeTask || resizingRef.current) return;
     const target = e.target as HTMLElement;
-    if (target.closest("[data-drag-handle]") || target.closest("button")) return;
+    if (target.closest("button")) return;
     const t = e.touches[0];
     swipeStartRef.current = { x: t.clientX, y: t.clientY };
   };
@@ -285,13 +311,11 @@ export function MobileTodoView({
     const dy = t.clientY - swipeStartRef.current.y;
     swipeStartRef.current = null;
 
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.1) {
-      if (dx < 0 && dayIndex < TOTAL_DAYS - 1) {
-        setDayIndex((d) => d + 1);
-        playToggleSound();
-      } else if (dx > 0 && dayIndex > 0) {
-        setDayIndex((d) => d - 1);
-        playToggleSound();
+    if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      if (dx < 0) {
+        goToDay(dayIndex + 1);
+      } else {
+        goToDay(dayIndex - 1);
       }
     }
   };
@@ -299,7 +323,7 @@ export function MobileTodoView({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Compact Tasks / Calendar switcher */}
-      <div className="flex items-center justify-between px-4 pb-2 shrink-0">
+      <div className="flex items-center justify-between px-3.5 pb-2.5 shrink-0">
         <div className="relative flex items-center rounded-lg border border-[#323232] bg-[#252525] p-0.5">
           {(["tasks", "calendar"] as const).map((mode) => {
             const active = subView === mode;
@@ -337,9 +361,9 @@ export function MobileTodoView({
           <button
             type="button"
             onClick={onRescheduleOverdue}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-[#dc4c3e]/40 bg-[#dc4c3e]/12 px-2 text-[11px] font-medium text-[#ff7066]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#dc4c3e]/40 bg-[#dc4c3e]/12 px-2.5 text-[11.5px] font-medium text-[#ff7066]"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3.5 w-3.5" />
             <span>{overdueActive.length} overdue</span>
           </button>
         )}
@@ -366,33 +390,36 @@ export function MobileTodoView({
           onDragEnd={handleDragEnd}
           onDragCancel={clearEdgeTimer}
         >
-          <div ref={containerRef} className="flex min-h-0 flex-1 flex-col px-3 pb-1">
-            {/* TOP FIXED SECTION: Weekly Tasks (resizable height!) */}
+          <div ref={containerRef} className="flex min-h-0 flex-1 flex-col px-3.5 pb-1">
+            {/* TOP FIXED SECTION: Weekly Tasks (resizable height) */}
             <DroppableZone
               id="MOBILE_WEEKLY"
               style={{ height: `${weeklyPct}%` }}
-              className="flex shrink-0 flex-col rounded-xl border border-[#353242] bg-[#212026]/90 px-3 py-2 transition-colors min-h-[96px]"
+              className="flex shrink-0 flex-col rounded-2xl border border-[#353242] bg-[#212026]/95 p-3 transition-colors min-h-[104px]"
             >
-              <div className="mb-1.5 flex items-center justify-between shrink-0">
+              <div className="mb-2.5 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#7c5cff]/20 text-[#b5a3ff]">
-                    <Sparkles className="h-3 w-3" />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#7c5cff]/20 text-[#b5a3ff]">
+                    <Sparkles className="h-3.5 w-3.5" />
                   </span>
-                  <h2 className="text-[13.5px] font-semibold text-white">Weekly</h2>
-                  <span className="text-[12px] text-[#7a7a7a] tabular-nums">
+                  <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-white">
+                    Weekly
+                  </h2>
+                  <span className="rounded-md bg-[#2d2b38] px-1.5 py-0.5 text-[11px] font-medium text-[#9f9cb3] tabular-nums">
                     {weeklyActive.length}
                   </span>
                 </div>
+
                 <button
                   type="button"
+                  aria-label="Add weekly task"
                   onClick={() => {
                     playToggleSound();
                     onOpenCreateTask("WEEKLY", null);
                   }}
-                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#2d2c36] px-2 text-[11.5px] font-medium text-[#e0e0e0] active:bg-[#3a3846]"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#dc4c3e] text-white active:bg-[#e5594c] transition-colors"
                 >
-                  <Plus className="h-3.5 w-3.5 text-[#dc4c3e]" />
-                  <span>Add</span>
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
                 </button>
               </div>
 
@@ -420,10 +447,10 @@ export function MobileTodoView({
                       playToggleSound();
                       onOpenCreateTask("WEEKLY", null);
                     }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-[#383645] py-3.5 text-[12px] text-[#7d7a90]"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#383645] py-4 text-[12.5px] text-[#838099]"
                   >
                     <Plus className="h-3.5 w-3.5 text-[#dc4c3e]" />
-                    <span>Add weekly task</span>
+                    <span>Add a weekly goal</span>
                   </button>
                 )}
               </div>
@@ -440,7 +467,7 @@ export function MobileTodoView({
               onPointerCancel={handleDividerPointerUp}
               className="flex h-5 shrink-0 items-center justify-center cursor-row-resize touch-none select-none"
             >
-              <div className="h-1 w-12 rounded-full bg-[#484848] active:bg-[#dc4c3e] transition-colors" />
+              <div className="h-1 w-12 rounded-full bg-[#4a4a4a] active:bg-[#dc4c3e] transition-colors" />
             </div>
 
             {/* BOTTOM SWIPEABLE SECTION: Today -> Tomorrow -> Day After Tomorrow... */}
@@ -449,14 +476,13 @@ export function MobileTodoView({
               onTouchStart={handleSwipeStart}
               onTouchEnd={handleSwipeEnd}
             >
-              {/* Visual edge hint when dragging a task near left/right edge */}
               <AnimatePresence>
                 {edgeHint === "right" && (
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="pointer-events-none fixed right-2 top-[62%] z-40 rounded-full bg-[#dc4c3e] p-2 text-white shadow-lg"
+                    className="pointer-events-none fixed right-2 top-[64%] z-40 rounded-full bg-[#dc4c3e] p-2 text-white shadow-lg"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </motion.div>
@@ -466,61 +492,59 @@ export function MobileTodoView({
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="pointer-events-none fixed left-2 top-[62%] z-40 rounded-full bg-[#dc4c3e] p-2 text-white shadow-lg"
+                    className="pointer-events-none fixed left-2 top-[64%] z-40 rounded-full bg-[#dc4c3e] p-2 text-white shadow-lg"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </motion.div>
                 )}
               </AnimatePresence>
 
-              <AnimatePresence mode="wait" initial={false}>
+              <AnimatePresence mode="popLayout" initial={false} custom={direction}>
                 <motion.div
                   key={currentDayKey}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ duration: 0.14, ease: "easeOut" }}
+                  custom={direction}
+                  variants={slideVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                   className="flex h-full min-h-0 flex-col"
                 >
                   <DroppableZone
                     id={`MOBILE_DAY:${currentDayKey}`}
-                    className="flex h-full min-h-0 flex-col rounded-xl border border-[#343434] bg-[#222222]/90 px-3 py-2 transition-colors"
+                    className="flex h-full min-h-0 flex-col rounded-2xl border border-[#343434] bg-[#222222]/95 p-3 transition-colors"
                   >
-                    {/* Day Header with arrows & popup Add */}
-                    <div className="mb-1.5 flex items-center justify-between shrink-0">
-                      <div className="flex items-center gap-0.5">
+                    {/* Crisp Day Header with symmetric chevrons & icon-only h-8 w-8 '+' */}
+                    <div className="mb-2.5 flex items-center justify-between gap-2 shrink-0">
+                      <div className="flex items-center gap-1 min-w-0">
                         <button
                           type="button"
                           disabled={dayIndex === 0}
-                          onClick={() => {
-                            setDayIndex((d) => Math.max(0, d - 1));
-                            playToggleSound();
-                          }}
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-[#9a9a9a] disabled:opacity-25 hover:bg-[#323232]"
+                          onClick={() => goToDay(dayIndex - 1)}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#9a9a9a] disabled:opacity-20 active:bg-[#323232]"
                           aria-label="Previous day"
                         >
                           <ChevronLeft className="h-4 w-4" />
                         </button>
-                        <div>
+
+                        <div className="flex items-center gap-2 min-w-0">
                           <h2
-                            className={`text-[13.5px] font-semibold leading-tight ${
+                            className={`truncate text-[15px] font-semibold tracking-[-0.01em] ${
                               currentHeader.isToday ? "text-white" : "text-[#e6e6e6]"
                             }`}
                           >
                             {currentHeader.title}
                           </h2>
-                          <p className="text-[10.5px] text-[#7a7a7a] leading-tight">
-                            {currentDayActive.length} active · Swipe for next day
-                          </p>
+                          <span className="shrink-0 rounded-md bg-[#2f2f2f] px-1.5 py-0.5 text-[11px] font-medium text-[#929292] tabular-nums">
+                            {currentDayActive.length}
+                          </span>
                         </div>
+
                         <button
                           type="button"
                           disabled={dayIndex >= TOTAL_DAYS - 1}
-                          onClick={() => {
-                            setDayIndex((d) => Math.min(TOTAL_DAYS - 1, d + 1));
-                            playToggleSound();
-                          }}
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-[#9a9a9a] disabled:opacity-25 hover:bg-[#323232]"
+                          onClick={() => goToDay(dayIndex + 1)}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#9a9a9a] disabled:opacity-20 active:bg-[#323232]"
                           aria-label="Next day"
                         >
                           <ChevronRight className="h-4 w-4" />
@@ -529,14 +553,14 @@ export function MobileTodoView({
 
                       <button
                         type="button"
+                        aria-label="Add task"
                         onClick={() => {
                           playToggleSound();
                           onOpenCreateTask("DATE", currentDayKey);
                         }}
-                        className="inline-flex h-7 items-center gap-1 rounded-md bg-[#dc4c3e] px-2.5 text-[11.5px] font-semibold text-white active:bg-[#e5594c]"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#dc4c3e] text-white active:bg-[#e5594c] transition-colors"
                       >
-                        <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                        <span>Add</span>
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
                       </button>
                     </div>
 
@@ -565,7 +589,7 @@ export function MobileTodoView({
                             playToggleSound();
                             onOpenCreateTask("DATE", currentDayKey);
                           }}
-                          className="flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-[#343434] py-6 text-[12px] text-[#787878]"
+                          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#343434] py-7 text-[12.5px] text-[#787878]"
                         >
                           <Plus className="h-3.5 w-3.5 text-[#dc4c3e]" />
                           <span>
