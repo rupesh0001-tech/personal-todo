@@ -7,6 +7,7 @@ import {
   DragOverlay,
   DragStartEvent,
   PointerSensor,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -78,7 +79,7 @@ function CalendarPill({
         e.stopPropagation();
         onEdit(task);
       }}
-      className={`group/pill flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] leading-tight transition-colors cursor-grab active:cursor-grabbing ${
+      className={`group/pill flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] leading-tight transition-colors touch-none cursor-grab active:cursor-grabbing ${
         isDragging
           ? "opacity-30"
           : task.completed
@@ -326,6 +327,9 @@ export function CalendarView({
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 140, tolerance: 8 },
     })
   );
 

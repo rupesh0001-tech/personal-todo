@@ -5,6 +5,7 @@ import {
   DndContext,
   DragEndEvent,
   PointerSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -121,9 +122,10 @@ function SortableReminderRow({
       {draggable && (
         <button
           type="button"
+          data-drag-handle="true"
           {...attributes}
           {...listeners}
-          className="mt-1 text-[#5c5c5c] hover:text-[#a8a8a8] cursor-grab active:cursor-grabbing shrink-0"
+          className="mt-1 flex h-6 w-5 items-center justify-center text-[#686868] hover:text-[#bcbcbc] active:text-white touch-none cursor-grab active:cursor-grabbing shrink-0"
           aria-label="Drag to reorder"
         >
           <GripVertical className="h-4 w-4" />
@@ -289,7 +291,8 @@ export function RemindersView({
   const [syncing, setSyncing] = useState(false);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 100, tolerance: 8 } })
   );
 
   // Open create modal when navbar '+' -> 'New Reminder' is clicked

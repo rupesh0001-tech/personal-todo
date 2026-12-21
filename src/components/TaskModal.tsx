@@ -96,7 +96,7 @@ export function TaskModal({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[6vh] sm:pt-[12vh] px-4">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}

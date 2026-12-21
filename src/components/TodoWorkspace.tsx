@@ -52,6 +52,7 @@ import {
 } from "@/lib/sounds";
 import { formatMinutes, timeInputToMinutes } from "@/lib/reminders";
 import { apiUrl } from "@/lib/api";
+import { syncLocalNotifications } from "@/lib/notifications";
 import { KanbanColumn } from "./KanbanColumn";
 import { CalendarView } from "./CalendarView";
 import { RemindersView } from "./RemindersView";
@@ -93,6 +94,8 @@ export function TodoWorkspace() {
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
+  const [modalDefaultBucket, setModalDefaultBucket] = useState<TaskBucket>("DATE");
+  const [modalDefaultDueDate, setModalDefaultDueDate] = useState<string | null>(null);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
 
   // Sync tracking (in-memory first, DB sync every 60s)
@@ -721,9 +724,41 @@ export function TodoWorkspace() {
 
   const openQuickAdd = useCallback(() => {
     setEditingTask(null);
+    setModalDefaultBucket("DATE");
+    setModalDefaultDueDate(getTodayKey());
     setModalMode("create");
     setModalOpen(true);
   }, []);
+
+  const openCreateTaskFor = useCallback((bucket: TaskBucket, dueDate: string | null) => {
+    setEditingTask(null);
+    setModalDefaultBucket(bucket);
+    setModalDefaultDueDate(dueDate);
+    setModalMode("create");
+    setModalOpen(true);
+  }, []);
+
+  // Schedule native local notifications whenever tasks or default times change
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const raw = localStorage.getItem("taskflow_reminders_v1");
+        const rems = raw ? JSON.parse(raw) : [];
+        if (!cancelled) {
+          await syncLocalNotifications(tasks, Array.isArray(rems) ? rems : [], defaultNotifyMinutes);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    const timer = setTimeout(() => void run(), 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [tasks, defaultNotifyMinutes, hydrated]);
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-[#1e1e1e] text-[#ececec]">
@@ -731,9 +766,11 @@ export function TodoWorkspace() {
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#2c2c2c] px-5 bg-[#1e1e1e]/95 backdrop-blur-sm z-20">
         {/* Left: Brand mark + Board / Calendar / Reminders Toggle */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#dc4c3e] text-white shadow-[0_2px_10px_rgba(220,76,62,0.35)]">
-            <CheckCircle2 className="h-4 w-4 stroke-[2.5]" />
-          </div>
+          <img
+            src="/logo.svg"
+            alt="To Do Reminder"
+            className="h-8 w-8 shrink-0 rounded-lg shadow-[0_2px_10px_rgba(220,76,62,0.35)]"
+          />
 
           <div className="relative hidden md:flex items-center rounded-lg border border-[#323232] bg-[#252525] p-0.5">
             {(["board", "calendar", "reminders"] as const).map((tab) => {
@@ -1035,6 +1072,7 @@ export function TodoWorkspace() {
                   tasks={tasks}
                   showCompleted={showCompleted}
                   onAddTask={addTask}
+                  onOpenCreateTask={openCreateTaskFor}
                   onMoveTask={moveTask}
                   onMoveTaskToDate={moveTaskToDate}
                   onToggleComplete={toggleComplete}
@@ -1343,8 +1381,8 @@ export function TodoWorkspace() {
         open={modalOpen}
         mode={modalMode}
         initialTask={editingTask}
-        defaultBucket="DATE"
-        defaultDueDate={todayKey}
+        defaultBucket={modalDefaultBucket}
+        defaultDueDate={modalDefaultDueDate ?? todayKey}
         onClose={() => setModalOpen(false)}
         onSave={updateTask}
         onDelete={deleteTask}
