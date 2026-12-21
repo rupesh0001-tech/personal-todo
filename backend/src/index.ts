@@ -7,10 +7,23 @@ const app = express();
 const prisma = new PrismaClient();
 const PORT = Number(process.env.PORT || 4000);
 
-const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:3000,https://todo.rupeshhh.in")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+const defaultOrigins = [
+  "http://localhost:3000",
+  "https://todo.rupeshhh.in",
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+];
+
+const allowedOrigins = Array.from(
+  new Set([
+    ...defaultOrigins,
+    ...(process.env.CORS_ORIGINS || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ])
+);
 
 app.use(
   cors({
@@ -23,7 +36,7 @@ app.use(
         callback(null, true);
         return;
       }
-      callback(new Error("Not allowed by CORS"));
+      callback(new Error(`Not allowed by CORS: ${origin}`));
     },
     credentials: true,
   })

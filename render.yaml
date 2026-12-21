@@ -13,4 +13,4 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: CORS_ORIGINS
-        value: http://localhost:3000,https://todo.rupeshhh.in
+        value: http://localhost:3000,https://todo.rupeshhh.in,https://localhost,http://localhost,capacitor://localhost
