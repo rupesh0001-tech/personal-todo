@@ -1,0 +1,23 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String    @default("")
+  bucket      String    @default("DATE") // "WEEKLY" | "DATE"
+  dueDate     String?   // YYYY-MM-DD when bucket === "DATE"
+  priority    Int       @default(4) // 1 = P1 urgent (red), 2 = P2 high (orange), 3 = P3 medium (blue), 4 = P4 normal (gray)
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  position    Int       @default(0)
+  label       String    @default("Inbox")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
