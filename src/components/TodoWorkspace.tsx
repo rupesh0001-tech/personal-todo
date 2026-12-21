@@ -26,6 +26,7 @@ import {
   Settings,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { TaskBucket, TaskItem, TaskPriority } from "@/lib/types";
@@ -49,6 +50,7 @@ import {
   playToggleSound,
   setSoundsEnabled,
 } from "@/lib/sounds";
+import { formatMinutes, timeInputToMinutes } from "@/lib/reminders";
 import { KanbanColumn } from "./KanbanColumn";
 import { CalendarView } from "./CalendarView";
 import { RemindersView } from "./RemindersView";
@@ -56,6 +58,7 @@ import { TaskCard } from "./TaskCard";
 import { TaskModal } from "./TaskModal";
 
 const STORAGE_KEY = "taskflow_memory_tasks_v1";
+const DEFAULT_TIMES_KEY = "taskflow_default_notify_minutes_v1";
 const SYNC_INTERVAL_MS = 60_000; // 1 minute background DB sync
 
 function createId() {
@@ -75,6 +78,8 @@ export function TodoWorkspace() {
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [soundsOn, setSoundsOn] = useState(true);
+  const [defaultNotifyMinutes, setDefaultNotifyMinutes] = useState<number[]>([540, 1080]);
+  const [newDefaultTime, setNewDefaultTime] = useState("09:00");
   const [reminderCreateSignal, setReminderCreateSignal] = useState(0);
 
   // Composer state (which Kanban column currently shows its inline composer)
@@ -263,6 +268,29 @@ export function TodoWorkspace() {
   // Close settings / add popovers on outside click
   useEffect(() => {
     setSoundsOn(isSoundsEnabled());
+    try {
+      const savedTimes = localStorage.getItem(DEFAULT_TIMES_KEY);
+      if (savedTimes) {
+        const parsed = JSON.parse(savedTimes);
+        if (Array.isArray(parsed)) {
+          setDefaultNotifyMinutes(
+            parsed.filter((n): n is number => typeof n === "number" && Number.isFinite(n))
+          );
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const updateDefaultNotifyMinutes = useCallback((next: number[]) => {
+    const sorted = Array.from(new Set(next)).sort((a, b) => a - b);
+    setDefaultNotifyMinutes(sorted);
+    try {
+      localStorage.setItem(DEFAULT_TIMES_KEY, JSON.stringify(sorted));
+    } catch {
+      // ignore
+    }
   }, []);
 
   useEffect(() => {
@@ -831,7 +859,7 @@ export function TodoWorkspace() {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.97 }}
                   transition={{ duration: 0.12 }}
-                  className="absolute right-0 top-10 z-40 w-60 rounded-xl border border-[#3a3a3a] bg-[#262626] p-3 shadow-[0_14px_36px_rgba(0,0,0,0.55)] space-y-3"
+                  className="absolute right-0 top-10 z-40 w-68 rounded-xl border border-[#3a3a3a] bg-[#262626] p-3 shadow-[0_14px_36px_rgba(0,0,0,0.55)] space-y-3"
                 >
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7e7e7e]">
                     Settings
@@ -897,6 +925,56 @@ export function TodoWorkspace() {
                           {n}d
                         </button>
                       ))}
+                    </div>
+                  </div>
+                  <div className="border-t border-[#343434] pt-2.5 space-y-2">
+                    <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#8a8a8a]">
+                      <Bell className="h-3 w-3 text-[#dc4c3e]" />
+                      Default reminder times
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {defaultNotifyMinutes.map((m) => (
+                        <span
+                          key={m}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#424242] bg-[#323232] px-2 py-0.5 text-[11px] font-medium text-[#e0e0e0]"
+                        >
+                          {formatMinutes(m)}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playToggleSound();
+                              updateDefaultNotifyMinutes(
+                                defaultNotifyMinutes.filter((t) => t !== m)
+                              );
+                            }}
+                            aria-label={`Remove ${formatMinutes(m)}`}
+                            className="text-[#8a8a8a] hover:text-white cursor-pointer"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="time"
+                        value={newDefaultTime}
+                        onChange={(e) => setNewDefaultTime(e.target.value)}
+                        className="h-7 flex-1 rounded-md border border-[#3c3c3c] bg-[#202020] px-2 text-[11.5px] text-[#e6e6e6] outline-none [color-scheme:dark] cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const mins = timeInputToMinutes(newDefaultTime);
+                          if (mins === null) return;
+                          playAddSound();
+                          updateDefaultNotifyMinutes([...defaultNotifyMinutes, mins]);
+                        }}
+                        className="inline-flex h-7 items-center gap-1 rounded-md bg-[#dc4c3e] px-2.5 text-[11.5px] font-medium text-white hover:bg-[#e5594c] cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Add
+                      </button>
                     </div>
                   </div>
                 </motion.div>
@@ -1059,7 +1137,10 @@ export function TodoWorkspace() {
               transition={{ duration: 0.16, ease: "easeOut" }}
               className="h-full min-h-0"
             >
-              <RemindersView openCreateSignal={reminderCreateSignal} />
+              <RemindersView
+                openCreateSignal={reminderCreateSignal}
+                defaultNotifyMinutes={defaultNotifyMinutes}
+              />
             </motion.div>
           )}
         </AnimatePresence>
