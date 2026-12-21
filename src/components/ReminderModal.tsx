@@ -162,7 +162,7 @@ export function ReminderModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <label className="flex flex-col gap-1 rounded-xl border border-[#363636] bg-[#202020] px-3 py-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9a9a9a]">
-                    <CalendarClock className="h-3.5 w-3.5 text-[#2EC2EF]" />
+                    <CalendarClock className="h-3.5 w-3.5 text-[#dc4c3e]" />
                     Deadline (optional)
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -187,7 +187,7 @@ export function ReminderModal({
 
                 <label className="flex flex-col gap-1 rounded-xl border border-[#363636] bg-[#202020] px-3 py-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9a9a9a]">
-                    <Clock className="h-3.5 w-3.5 text-[#B4C0FC]" />
+                    <Clock className="h-3.5 w-3.5 text-[#9a9a9a]" />
                     Start notifying from
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -215,14 +215,14 @@ export function ReminderModal({
               <div className="rounded-xl border border-[#363636] bg-[#202020] p-3 space-y-2.5">
                 <label className="flex items-center justify-between cursor-pointer">
                   <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#e4e4e4]">
-                    <Bell className="h-3.5 w-3.5 text-[#2F6FEB]" />
+                    <Bell className="h-3.5 w-3.5 text-[#dc4c3e]" />
                     Include default daily times
                   </span>
                   <input
                     type="checkbox"
                     checked={useDefaultTimes}
                     onChange={(e) => setUseDefaultTimes(e.target.checked)}
-                    className="h-4 w-4 accent-[#2F6FEB] cursor-pointer"
+                    className="h-4 w-4 accent-[#dc4c3e] cursor-pointer"
                   />
                 </label>
 
@@ -231,7 +231,7 @@ export function ReminderModal({
                     {defaultNotifyMinutes.map((m) => (
                       <span
                         key={`def-${m}`}
-                        className="inline-flex items-center rounded-md bg-[#B4C0FC]/20 border border-[#B4C0FC]/35 px-2 py-0.5 text-[11.5px] font-medium text-[#B4C0FC]"
+                        className="inline-flex items-center rounded-md bg-[#323232] border border-[#424242] px-2 py-0.5 text-[11.5px] font-medium text-[#d4d4d4]"
                       >
                         {formatMinutes(m)} · Default
                       </span>
@@ -247,7 +247,7 @@ export function ReminderModal({
                     {customMinutes.map((m) => (
                       <span
                         key={`cust-${m}`}
-                        className="inline-flex items-center gap-1 rounded-md bg-[#FFF48D]/18 border border-[#FFF48D]/35 px-2 py-0.5 text-[11.5px] font-medium text-[#FFF48D]"
+                        className="inline-flex items-center gap-1 rounded-md bg-[#323232] border border-[#464646] px-2 py-0.5 text-[11.5px] font-medium text-[#ececec]"
                       >
                         {formatMinutes(m)}
                         <button
@@ -270,7 +270,7 @@ export function ReminderModal({
                       <button
                         type="button"
                         onClick={addCustomTime}
-                        className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#2EC2EF] hover:text-white cursor-pointer"
+                        className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#dc4c3e] hover:text-[#ff7066] cursor-pointer"
                       >
                         <Plus className="h-3 w-3" />
                         Add
@@ -302,14 +302,14 @@ export function ReminderModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg bg-[#333333] px-3.5 py-1.5 text-[13px] font-medium text-[#e0e0e0] hover:bg-[#3f3f3f] transition-colors cursor-pointer"
+                  className="inline-flex h-8 items-center justify-center rounded-lg bg-[#333333] px-3.5 text-[13px] font-medium text-[#e0e0e0] hover:bg-[#3f3f3f] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!title.trim()}
-                  className="rounded-lg bg-[#2F6FEB] px-4 py-1.5 text-[13px] font-medium text-white hover:bg-[#3d7bf0] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="inline-flex h-8 items-center justify-center rounded-lg bg-[#dc4c3e] px-4 text-[13px] font-medium text-white hover:bg-[#e5594c] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {mode === "edit" ? "Save reminder" : "Create reminder"}
                 </button>

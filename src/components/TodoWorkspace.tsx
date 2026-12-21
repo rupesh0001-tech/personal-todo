@@ -800,7 +800,7 @@ export function TodoWorkspace() {
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-[#e8e8e8] hover:bg-[#343434] transition-colors cursor-pointer"
                   >
-                    <Bell className="h-4 w-4 text-[#2F6FEB]" />
+                    <Bell className="h-4 w-4 text-[#dc4c3e]" />
                     <span>New reminder</span>
                   </button>
                 </motion.div>

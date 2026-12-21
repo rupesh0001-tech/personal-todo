@@ -111,10 +111,10 @@ function SortableReminderRow({
       style={style}
       className={`group relative flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-all duration-150 ${
         isDragging
-          ? "opacity-50 scale-[1.01] border-[#2F6FEB]/70 bg-[#2a2c38] shadow-xl z-20"
+          ? "opacity-50 scale-[1.01] border-[#dc4c3e]/70 bg-[#2c2525] shadow-xl z-20"
           : overdue
-            ? "border-[#E53935]/40 bg-[#292124] hover:border-[#E53935]/65"
-            : "border-[#343434] bg-[#252525] hover:bg-[#2a2a2a] hover:border-[#444]"
+            ? "border-[#dc4c3e]/40 bg-[#292124] hover:border-[#dc4c3e]/65"
+            : "border-[#353535] bg-[#262626] hover:bg-[#2c2c2c] hover:border-[#464646]"
       }`}
     >
       {draggable && (
@@ -136,17 +136,17 @@ function SortableReminderRow({
           onClick={() => onToggleComplete(reminder.id)}
           className="mt-0.5 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer"
           style={{
-            borderColor: overdue || near ? "#E53935" : "#2F6FEB",
+            borderColor: overdue || near ? "#dc4c3e" : "#5c5c5c",
           }}
           aria-label="Mark reminder complete"
         >
-          <Check className="h-3 w-3 opacity-0 group-hover:opacity-60 text-[#2EC2EF] transition-opacity" />
+          <Check className="h-3 w-3 opacity-0 group-hover:opacity-70 text-[#ececec] transition-opacity" />
         </motion.button>
       ) : reminder.status === "completed" ? (
         <button
           type="button"
           onClick={() => onRestore(reminder.id)}
-          className="mt-0.5 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-[#2B7D50] text-white cursor-pointer"
+          className="mt-0.5 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-[#25b84c] text-white cursor-pointer"
           aria-label="Restore reminder"
           title="Click to restore"
         >
@@ -173,12 +173,12 @@ function SortableReminderRow({
             {reminder.title}
           </p>
           {overdue && (
-            <span className="inline-flex items-center rounded-full bg-[#E53935]/18 px-2 py-0.5 text-[10.5px] font-semibold text-[#ff7066]">
+            <span className="inline-flex items-center rounded-full bg-[#dc4c3e]/18 px-2 py-0.5 text-[10.5px] font-semibold text-[#ff7066]">
               Overdue
             </span>
           )}
           {near && !overdue && (
-            <span className="inline-flex items-center rounded-full bg-[#E53935]/14 px-2 py-0.5 text-[10.5px] font-semibold text-[#ff9994]">
+            <span className="inline-flex items-center rounded-full bg-[#dc4c3e]/14 px-2 py-0.5 text-[10.5px] font-semibold text-[#ff9994]">
               Due soon
             </span>
           )}
@@ -196,9 +196,9 @@ function SortableReminderRow({
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium ${
                   overdue
-                    ? "bg-[#E53935]/15 text-[#ff7066]"
+                    ? "bg-[#dc4c3e]/15 text-[#ff7066]"
                     : near
-                      ? "bg-[#FFF48D]/15 text-[#FFF48D]"
+                      ? "bg-[#eb8909]/15 text-[#ffaa33]"
                       : "bg-[#303030] text-[#c8c8c8]"
                 }`}
               >
@@ -211,7 +211,7 @@ function SortableReminderRow({
               reminder.customNotifyMinutes.slice(0, 2).map((m) => (
                 <span
                   key={m}
-                  className="inline-flex items-center gap-1 rounded-md bg-[#B4C0FC]/15 px-1.5 py-0.5 font-medium text-[#B4C0FC]"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#303030] px-1.5 py-0.5 font-medium text-[#b8b8b8]"
                 >
                   <Clock className="h-2.5 w-2.5" />
                   {formatMinutes(m)}
@@ -530,7 +530,7 @@ export function RemindersView({
       playCompleteSound();
       toast("Reminder completed", {
         duration: 4000,
-        icon: <CheckCircle2 className="h-4 w-4 text-[#2B7D50]" />,
+        icon: <CheckCircle2 className="h-4 w-4 text-[#25b84c]" />,
         action: {
           label: "Undo",
           onClick: () => {
@@ -684,7 +684,7 @@ export function RemindersView({
               setModalMode("create");
               setModalOpen(true);
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#2F6FEB] px-3 text-[12.5px] font-semibold text-white hover:bg-[#3d7bf0] transition-colors cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#dc4c3e] px-3 text-[12.5px] font-semibold text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>Add reminder</span>
@@ -694,14 +694,14 @@ export function RemindersView({
 
       {/* Quick Inline Add Bar (the part the user loves!) */}
       <form onSubmit={handleQuickAdd} className="mb-3 flex items-center gap-2">
-        <div className="flex flex-1 items-center gap-2 rounded-xl border border-[#353535] bg-[#242424] px-3 py-2.5 focus-within:border-[#2F6FEB]/70 transition-colors">
-          <Plus className="h-4 w-4 text-[#2F6FEB] shrink-0" />
+        <div className="flex h-10 flex-1 items-center gap-2 rounded-xl border border-[#353535] bg-[#262626] px-3 focus-within:border-[#dc4c3e]/70 transition-colors">
+          <Plus className="h-4 w-4 text-[#dc4c3e] shrink-0" />
           <input
             type="text"
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
             placeholder="Quick add a reminder..."
-            className="w-full bg-transparent text-[13.5px] text-white placeholder-[#707070] outline-none"
+            className="w-full bg-transparent text-[13.5px] text-[#ececec] placeholder-[#707070] outline-none"
           />
         </div>
         {quickTitle.trim() && (
@@ -709,7 +709,7 @@ export function RemindersView({
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             type="submit"
-            className="rounded-xl bg-[#2F6FEB] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#3d7bf0] transition-colors cursor-pointer"
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-[#dc4c3e] px-4 text-[13px] font-semibold text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
           >
             Add
           </motion.button>
@@ -729,10 +729,10 @@ export function RemindersView({
                 playToggleSound();
                 setTab(t);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
                 active
-                  ? "border-[#4a4a4a] bg-[#303030] text-white"
-                  : "border-[#2f2f2f] bg-[#232323] text-[#8a8a8a] hover:text-[#d0d0d0]"
+                  ? "border-[#4a4a4a] bg-[#363636] text-white"
+                  : "border-[#323232] bg-[#252525] text-[#8a8a8a] hover:text-[#d0d0d0]"
               }`}
             >
               <span className="capitalize">{t}</span>
