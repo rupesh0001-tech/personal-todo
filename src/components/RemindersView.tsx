@@ -53,7 +53,7 @@ type ListTab = "active" | "completed" | "trash";
 
 const STORAGE_KEY = "taskflow_reminders_v1";
 const DEFAULT_NOTIFY_MINUTES = [540, 1080];
-const SYNC_INTERVAL_MS = 60_000;
+const SYNC_INTERVAL_MS = 5_000;
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
 function createId() {

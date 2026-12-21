@@ -60,7 +60,7 @@ import { TaskModal } from "./TaskModal";
 
 const STORAGE_KEY = "taskflow_memory_tasks_v1";
 const DEFAULT_TIMES_KEY = "taskflow_default_notify_minutes_v1";
-const SYNC_INTERVAL_MS = 60_000; // 1 minute background DB sync
+const SYNC_INTERVAL_MS = 5_000; // 5 second background DB sync
 
 function createId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -102,7 +102,7 @@ export function TodoWorkspace() {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
-  const [secondsToSync, setSecondsToSync] = useState(60);
+  const [secondsToSync, setSecondsToSync] = useState(5);
 
   useEffect(() => {
     tasksRef.current = tasks;
@@ -179,7 +179,7 @@ export function TodoWorkspace() {
       const dirtyIds = Array.from(dirtyIdsRef.current);
       const deletedIds = Array.from(deletedIdsRef.current);
       if (dirtyIds.length === 0 && deletedIds.length === 0) {
-        setSecondsToSync(60);
+        setSecondsToSync(5);
         return;
       }
 
@@ -203,7 +203,7 @@ export function TodoWorkspace() {
         updateDirtyCount();
         setLastSyncedAt(new Date());
         setSyncError(false);
-        setSecondsToSync(60);
+        setSecondsToSync(5);
       } catch {
         setSyncError(true);
       } finally {
@@ -220,7 +220,7 @@ export function TodoWorkspace() {
     }, SYNC_INTERVAL_MS);
 
     const tickTimer = setInterval(() => {
-      setSecondsToSync((prev) => (prev <= 1 ? 60 : prev - 1));
+      setSecondsToSync((prev) => (prev <= 1 ? 5 : prev - 1));
     }, 1000);
 
     const onVisibilityChange = () => {
@@ -750,7 +750,7 @@ export function TodoWorkspace() {
             onClick={() => void flushSync()}
             title={
               dirtyCount > 0
-                ? `${dirtyCount} pending changes · Auto-syncs every 60s. Click to sync now.`
+                ? `${dirtyCount} pending changes · Auto-syncs every 5s. Click to sync now.`
                 : lastSyncedAt
                   ? `Synced at ${lastSyncedAt.toLocaleTimeString()}`
                   : "In-memory ready"
