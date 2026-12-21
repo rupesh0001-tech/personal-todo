@@ -5,7 +5,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarDays, ChevronDown, ChevronRight, Plus, RotateCcw, Sparkles } from "lucide-react";
-import type { TaskItem, TaskPriority } from "@/lib/types";
+import type { TaskBucket, TaskItem, TaskPriority } from "@/lib/types";
 import { TaskCard } from "./TaskCard";
 import { InlineTaskComposer } from "./InlineTaskComposer";
 
@@ -30,6 +30,7 @@ interface KanbanColumnProps {
   onToggleComplete: (id: string) => void;
   onEditTask: (task: TaskItem) => void;
   onDeleteTask: (id: string) => void;
+  onMoveTask?: (id: string, bucket: TaskBucket, dueDate: string | null) => void;
   onRescheduleAll?: () => void;
 }
 
@@ -49,6 +50,7 @@ export function KanbanColumn({
   onToggleComplete,
   onEditTask,
   onDeleteTask,
+  onMoveTask,
   onRescheduleAll,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
@@ -149,6 +151,7 @@ export function KanbanColumn({
                   onToggleComplete={onToggleComplete}
                   onEdit={onEditTask}
                   onDelete={onDeleteTask}
+                  onMoveTask={onMoveTask}
                   showDateBadge={isOverdue}
                 />
               </motion.div>
@@ -219,6 +222,7 @@ export function KanbanColumn({
                         onToggleComplete={onToggleComplete}
                         onEdit={onEditTask}
                         onDelete={onDeleteTask}
+                        onMoveTask={onMoveTask}
                         showDateBadge={isOverdue}
                       />
                     ))}

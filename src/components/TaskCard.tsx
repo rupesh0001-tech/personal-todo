@@ -1,19 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { motion } from "framer-motion";
-import { Check, Calendar, Flag, Inbox, Trash2 } from "lucide-react";
-import type { TaskItem } from "@/lib/types";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Calendar, Flag, Inbox, MoreVertical, Sparkles, Trash2 } from "lucide-react";
+import type { TaskBucket, TaskItem } from "@/lib/types";
 import { PRIORITY_META } from "@/lib/types";
-import { formatShortDate, isOverdueDate } from "@/lib/dates";
+import { formatShortDate, getOffsetDateKey, getTodayKey, isOverdueDate } from "@/lib/dates";
 
 interface TaskCardProps {
   task: TaskItem;
   onToggleComplete: (id: string) => void;
   onEdit: (task: TaskItem) => void;
   onDelete: (id: string) => void;
+  onMoveTask?: (id: string, bucket: TaskBucket, dueDate: string | null) => void;
   isOverlay?: boolean;
   showDateBadge?: boolean;
 }
@@ -23,9 +24,23 @@ export function TaskCard({
   onToggleComplete,
   onEdit,
   onDelete,
+  onMoveTask,
   isOverlay = false,
   showDateBadge = false,
 }: TaskCardProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest(`[data-task-menu="${task.id}"]`)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onOutside);
+    return () => window.removeEventListener("mousedown", onOutside);
+  }, [menuOpen, task.id]);
+
   const {
     attributes,
     listeners,
@@ -39,7 +54,7 @@ export function TaskCard({
       type: "task",
       task,
     },
-    disabled: isOverlay,
+    disabled: isOverlay || menuOpen,
   });
 
   const style: React.CSSProperties = isOverlay
@@ -51,6 +66,9 @@ export function TaskCard({
 
   const priorityMeta = PRIORITY_META[task.priority] ?? PRIORITY_META[4];
   const overdue = task.bucket === "DATE" && isOverdueDate(task.dueDate) && !task.completed;
+  const todayKey = getTodayKey();
+  const tomorrowKey = getOffsetDateKey(1);
+  const dayAfterKey = getOffsetDateKey(2);
 
   return (
     <div
@@ -148,19 +166,100 @@ export function TaskCard({
           </div>
         </div>
 
-        {/* Hover delete action */}
+        {/* 3-dot quick move / delete menu */}
         {!isOverlay && (
-          <button
-            type="button"
-            aria-label="Delete task"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(task.id);
-            }}
-            className="opacity-0 group-hover:opacity-100 p-1 -mr-1 -mt-0.5 rounded-md text-[#787878] hover:text-[#ff7066] hover:bg-[#383838] transition-all duration-150 cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          <div className="relative shrink-0" data-task-menu={task.id}>
+            <button
+              type="button"
+              aria-label="Task actions"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen((o) => !o);
+              }}
+              className={`p-1 -mr-1 -mt-0.5 rounded-md text-[#828282] hover:text-white hover:bg-[#383838] transition-all duration-150 cursor-pointer ${
+                menuOpen ? "opacity-100 bg-[#383838] text-white" : "opacity-80 md:opacity-0 md:group-hover:opacity-100"
+              }`}
+            >
+              <MoreVertical className="h-3.5 w-3.5" />
+            </button>
+
+            <AnimatePresence>
+              {menuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                  transition={{ duration: 0.1 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 top-7 z-50 w-48 rounded-xl border border-[#3d3d3d] bg-[#252525] p-1 shadow-[0_14px_32px_rgba(0,0,0,0.6)]"
+                >
+                  {onMoveTask && (
+                    <>
+                      <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#727272]">
+                        Move to
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onMoveTask(task.id, "WEEKLY", null);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] text-[#e4e4e4] hover:bg-[#333] cursor-pointer"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[#b5a3ff]" />
+                        <span>Weekly</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onMoveTask(task.id, "DATE", todayKey);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] text-[#e4e4e4] hover:bg-[#333] cursor-pointer"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-[#25b84c]" />
+                        <span>Today</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onMoveTask(task.id, "DATE", tomorrowKey);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] text-[#e4e4e4] hover:bg-[#333] cursor-pointer"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-[#ffaa33]" />
+                        <span>Tomorrow</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onMoveTask(task.id, "DATE", dayAfterKey);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] text-[#e4e4e4] hover:bg-[#333] cursor-pointer"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-[#8c8c8c]" />
+                        <span>{formatShortDate(dayAfterKey)}</span>
+                      </button>
+                      <div className="my-1 border-t border-[#343434]" />
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete(task.id);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] text-[#ff7066] hover:bg-[#dc4c3e]/15 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         )}
       </div>
     </div>

@@ -55,6 +55,7 @@ import { apiUrl } from "@/lib/api";
 import { KanbanColumn } from "./KanbanColumn";
 import { CalendarView } from "./CalendarView";
 import { RemindersView } from "./RemindersView";
+import { MobileTodoView } from "./MobileTodoView";
 import { TaskCard } from "./TaskCard";
 import { TaskModal } from "./TaskModal";
 
@@ -72,7 +73,7 @@ function createId() {
 export function TodoWorkspace() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const [view, setView] = useState<"board" | "calendar" | "reminders">("board");
+  const [view, setView] = useState<"board" | "calendar" | "reminders" | "settings">("board");
   const [daysAhead, setDaysAhead] = useState(5); // Today + Tomorrow + 3 more days
   const [showCompleted, setShowCompleted] = useState(true);
   const [showWeekly, setShowWeekly] = useState(true);
@@ -475,6 +476,34 @@ export function TodoWorkspace() {
     }
   }, [markDirty]);
 
+  const moveTask = useCallback(
+    (id: string, bucket: TaskBucket, dueDate: string | null) => {
+      const now = new Date().toISOString();
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                bucket,
+                dueDate: bucket === "WEEKLY" ? null : dueDate ?? getTodayKey(),
+                completed: false,
+                completedAt: null,
+                updatedAt: now,
+              }
+            : t
+        )
+      );
+      markDirty([id]);
+      playDropSound();
+      toast(
+        bucket === "WEEKLY"
+          ? "Moved to Weekly"
+          : `Moved to ${formatShortDate(dueDate ?? getTodayKey())}`
+      );
+    },
+    [markDirty]
+  );
+
   const moveTaskToDate = useCallback(
     (taskId: string, dateKey: string) => {
       const now = new Date().toISOString();
@@ -706,7 +735,7 @@ export function TodoWorkspace() {
             <CheckCircle2 className="h-4 w-4 stroke-[2.5]" />
           </div>
 
-          <div className="relative flex items-center rounded-lg border border-[#323232] bg-[#252525] p-0.5">
+          <div className="relative hidden md:flex items-center rounded-lg border border-[#323232] bg-[#252525] p-0.5">
             {(["board", "calendar", "reminders"] as const).map((tab) => {
               const active = view === tab;
               return (
@@ -755,7 +784,7 @@ export function TodoWorkspace() {
                   ? `Synced at ${lastSyncedAt.toLocaleTimeString()}`
                   : "In-memory ready"
             }
-            className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
               syncError
                 ? "border-[#dc4c3e]/40 bg-[#dc4c3e]/10 text-[#ff7066]"
                 : dirtyCount > 0
@@ -764,13 +793,13 @@ export function TodoWorkspace() {
             }`}
           >
             {syncing ? (
-              <RefreshCw className="h-3 w-3 animate-spin" />
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
             ) : syncError ? (
-              <CloudOff className="h-3 w-3" />
+              <CloudOff className="h-3.5 w-3.5" />
             ) : (
-              <Cloud className="h-3 w-3" />
+              <Cloud className="h-3.5 w-3.5" />
             )}
-            <span className="tabular-nums">
+            <span className="tabular-nums hidden sm:inline">
               {syncing
                 ? "Syncing…"
                 : syncError
@@ -778,6 +807,9 @@ export function TodoWorkspace() {
                   : dirtyCount > 0
                     ? `${dirtyCount} unsaved · ${secondsToSync}s`
                     : "Synced"}
+            </span>
+            <span className="tabular-nums sm:hidden">
+              {syncing ? "…" : dirtyCount > 0 ? dirtyCount : "Sync"}
             </span>
           </button>
 
@@ -985,8 +1017,8 @@ export function TodoWorkspace() {
         </div>
       </header>
 
-      {/* Main Canvas */}
-      <main className="relative flex-1 min-h-0 pt-4">
+      {/* Main Canvas (extra bottom padding on mobile for bottom nav bar) */}
+      <main className="relative flex-1 min-h-0 pt-3 md:pt-4 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
         <AnimatePresence mode="wait">
           {view === "board" ? (
             <motion.div
@@ -997,118 +1029,139 @@ export function TodoWorkspace() {
               transition={{ duration: 0.16, ease: "easeOut" }}
               className="h-full min-h-0"
             >
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCorners}
-                onDragStart={handleDragStart}
-                onDragOver={handleDragOver}
-                onDragEnd={handleDragEnd}
-              >
-                <div className="custom-scrollbar flex h-full items-stretch gap-3 overflow-x-auto px-5 pb-5">
-                  {/* 1. Far Left: Weekly Tasks Column */}
-                  {showWeekly && (
-                    <KanbanColumn
-                      id="WEEKLY"
-                      title="Weekly"
-                      subtitle="Flexible goals"
-                      tasks={groupedTasks.weeklyActive}
-                      completedTasks={groupedTasks.weeklyDone}
-                      variant="weekly"
-                      targetLabel="Weekly"
-                      showCompleted={showCompleted}
-                      isComposerOpen={openComposerColumn === "WEEKLY"}
-                      onOpenComposer={() => setOpenComposerColumn("WEEKLY")}
-                      onCloseComposer={() => setOpenComposerColumn(null)}
-                      onAddTask={(data) =>
-                        addTask({ ...data, bucket: "WEEKLY", dueDate: null })
-                      }
-                      onToggleComplete={toggleComplete}
-                      onEditTask={openEditModal}
-                      onDeleteTask={deleteTask}
-                    />
-                  )}
+              {/* Mobile Phone Layout: Fixed Weekly (top) + Swipeable Days (bottom) */}
+              <div className="h-full min-h-0 md:hidden">
+                <MobileTodoView
+                  tasks={tasks}
+                  showCompleted={showCompleted}
+                  onAddTask={addTask}
+                  onMoveTask={moveTask}
+                  onMoveTaskToDate={moveTaskToDate}
+                  onToggleComplete={toggleComplete}
+                  onEditTask={openEditModal}
+                  onDeleteTask={deleteTask}
+                  onRescheduleOverdue={rescheduleOverdueToToday}
+                />
+              </div>
 
-                  {/* Optional Overdue Column (like Todoist screenshot) */}
-                  {groupedTasks.overdueActive.length > 0 && (
-                    <KanbanColumn
-                      id="OVERDUE"
-                      title="Overdue"
-                      tasks={groupedTasks.overdueActive}
-                      variant="overdue"
-                      targetLabel="Overdue"
-                      showCompleted={false}
-                      isComposerOpen={false}
-                      onOpenComposer={() => {}}
-                      onCloseComposer={() => {}}
-                      onAddTask={() => {}}
-                      onToggleComplete={toggleComplete}
-                      onEditTask={openEditModal}
-                      onDeleteTask={deleteTask}
-                      onRescheduleAll={rescheduleOverdueToToday}
-                    />
-                  )}
-
-                  {/* 2. Today, Tomorrow, and Upcoming Date Columns */}
-                  {dateKeys.map((dateKey, idx) => {
-                    const header = formatColumnHeader(dateKey);
-                    const colId = `DATE:${dateKey}`;
-                    const variant =
-                      idx === 0 ? "today" : idx === 1 ? "tomorrow" : "date";
-                    return (
+              {/* Desktop Horizontal Kanban Board */}
+              <div className="hidden md:block h-full min-h-0">
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCorners}
+                  onDragStart={handleDragStart}
+                  onDragOver={handleDragOver}
+                  onDragEnd={handleDragEnd}
+                >
+                  <div className="custom-scrollbar flex h-full items-stretch gap-3 overflow-x-auto px-5 pb-5">
+                    {/* 1. Far Left: Weekly Tasks Column */}
+                    {showWeekly && (
                       <KanbanColumn
-                        key={colId}
-                        id={colId}
-                        title={header.title}
-                        tasks={groupedTasks.byDateActive.get(dateKey) ?? []}
-                        completedTasks={groupedTasks.byDateDone.get(dateKey) ?? []}
-                        variant={variant}
-                        targetLabel={
-                          header.isToday
-                            ? "Today"
-                            : header.isTomorrow
-                              ? "Tomorrow"
-                              : header.title.split(" · ")[0]
-                        }
+                        id="WEEKLY"
+                        title="Weekly"
+                        subtitle="Flexible goals"
+                        tasks={groupedTasks.weeklyActive}
+                        completedTasks={groupedTasks.weeklyDone}
+                        variant="weekly"
+                        targetLabel="Weekly"
                         showCompleted={showCompleted}
-                        isComposerOpen={openComposerColumn === colId}
-                        onOpenComposer={() => setOpenComposerColumn(colId)}
+                        isComposerOpen={openComposerColumn === "WEEKLY"}
+                        onOpenComposer={() => setOpenComposerColumn("WEEKLY")}
                         onCloseComposer={() => setOpenComposerColumn(null)}
                         onAddTask={(data) =>
-                          addTask({ ...data, bucket: "DATE", dueDate: dateKey })
+                          addTask({ ...data, bucket: "WEEKLY", dueDate: null })
                         }
                         onToggleComplete={toggleComplete}
                         onEditTask={openEditModal}
                         onDeleteTask={deleteTask}
+                        onMoveTask={moveTask}
                       />
-                    );
-                  })}
+                    )}
 
-                  {/* Add another day column button */}
-                  <button
-                    type="button"
-                    onClick={() => setDaysAhead((d) => d + 2)}
-                    className="flex h-12 w-[220px] shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-[#343434] text-[13px] font-medium text-[#7e7e7e] hover:border-[#4e4e4e] hover:bg-[#242424] hover:text-[#ececec] transition-colors cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Add {formatShortDate(getOffsetDateKey(daysAhead))}</span>
-                  </button>
-                </div>
-
-                {/* Floating Drag Ghost */}
-                <DragOverlay dropAnimation={null}>
-                  {activeTask ? (
-                    <div className="w-[280px]">
-                      <TaskCard
-                        task={activeTask}
-                        isOverlay
-                        onToggleComplete={() => {}}
-                        onEdit={() => {}}
-                        onDelete={() => {}}
+                    {/* Optional Overdue Column (like Todoist screenshot) */}
+                    {groupedTasks.overdueActive.length > 0 && (
+                      <KanbanColumn
+                        id="OVERDUE"
+                        title="Overdue"
+                        tasks={groupedTasks.overdueActive}
+                        variant="overdue"
+                        targetLabel="Overdue"
+                        showCompleted={false}
+                        isComposerOpen={false}
+                        onOpenComposer={() => {}}
+                        onCloseComposer={() => {}}
+                        onAddTask={() => {}}
+                        onToggleComplete={toggleComplete}
+                        onEditTask={openEditModal}
+                        onDeleteTask={deleteTask}
+                        onMoveTask={moveTask}
+                        onRescheduleAll={rescheduleOverdueToToday}
                       />
-                    </div>
-                  ) : null}
-                </DragOverlay>
-              </DndContext>
+                    )}
+
+                    {/* 2. Today, Tomorrow, and Upcoming Date Columns */}
+                    {dateKeys.map((dateKey, idx) => {
+                      const header = formatColumnHeader(dateKey);
+                      const colId = `DATE:${dateKey}`;
+                      const variant =
+                        idx === 0 ? "today" : idx === 1 ? "tomorrow" : "date";
+                      return (
+                        <KanbanColumn
+                          key={colId}
+                          id={colId}
+                          title={header.title}
+                          tasks={groupedTasks.byDateActive.get(dateKey) ?? []}
+                          completedTasks={groupedTasks.byDateDone.get(dateKey) ?? []}
+                          variant={variant}
+                          targetLabel={
+                            header.isToday
+                              ? "Today"
+                              : header.isTomorrow
+                                ? "Tomorrow"
+                                : header.title.split(" · ")[0]
+                          }
+                          showCompleted={showCompleted}
+                          isComposerOpen={openComposerColumn === colId}
+                          onOpenComposer={() => setOpenComposerColumn(colId)}
+                          onCloseComposer={() => setOpenComposerColumn(null)}
+                          onAddTask={(data) =>
+                            addTask({ ...data, bucket: "DATE", dueDate: dateKey })
+                          }
+                          onToggleComplete={toggleComplete}
+                          onEditTask={openEditModal}
+                          onDeleteTask={deleteTask}
+                          onMoveTask={moveTask}
+                        />
+                      );
+                    })}
+
+                    {/* Add another day column button */}
+                    <button
+                      type="button"
+                      onClick={() => setDaysAhead((d) => d + 2)}
+                      className="flex h-12 w-[220px] shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-[#343434] text-[13px] font-medium text-[#7e7e7e] hover:border-[#4e4e4e] hover:bg-[#242424] hover:text-[#ececec] transition-colors cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Add {formatShortDate(getOffsetDateKey(daysAhead))}</span>
+                    </button>
+                  </div>
+
+                  {/* Floating Drag Ghost */}
+                  <DragOverlay dropAnimation={null}>
+                    {activeTask ? (
+                      <div className="w-[280px]">
+                        <TaskCard
+                          task={activeTask}
+                          isOverlay
+                          onToggleComplete={() => {}}
+                          onEdit={() => {}}
+                          onDelete={() => {}}
+                        />
+                      </div>
+                    ) : null}
+                  </DragOverlay>
+                </DndContext>
+              </div>
             </motion.div>
           ) : view === "calendar" ? (
             <motion.div
@@ -1129,7 +1182,7 @@ export function TodoWorkspace() {
                 onDeleteTask={deleteTask}
               />
             </motion.div>
-          ) : (
+          ) : view === "reminders" ? (
             <motion.div
               key="reminders"
               initial={{ opacity: 0, y: 6 }}
@@ -1143,9 +1196,147 @@ export function TodoWorkspace() {
                 defaultNotifyMinutes={defaultNotifyMinutes}
               />
             </motion.div>
+          ) : (
+            <motion.div
+              key="settings"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className="custom-scrollbar h-full overflow-y-auto px-4 pb-6 space-y-4"
+            >
+              <h2 className="text-[19px] font-bold text-white">Settings</h2>
+
+              <div className="rounded-xl border border-[#343434] bg-[#252525] p-4 space-y-4">
+                <label className="flex items-center justify-between text-[14px] text-[#ececec]">
+                  <span className="inline-flex items-center gap-2">
+                    {soundsOn ? (
+                      <Volume2 className="h-4 w-4 text-[#25b84c]" />
+                    ) : (
+                      <VolumeX className="h-4 w-4 text-[#8a8a8a]" />
+                    )}
+                    UI sounds
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={soundsOn}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setSoundsOn(next);
+                      setSoundsEnabled(next);
+                      if (next) playToggleSound();
+                    }}
+                    className="accent-[#dc4c3e] h-5 w-5"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-[14px] text-[#ececec]">
+                  <span>Show completed tasks</span>
+                  <input
+                    type="checkbox"
+                    checked={showCompleted}
+                    onChange={(e) => setShowCompleted(e.target.checked)}
+                    className="accent-[#dc4c3e] h-5 w-5"
+                  />
+                </label>
+              </div>
+
+              <div className="rounded-xl border border-[#343434] bg-[#252525] p-4 space-y-3">
+                <p className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-white">
+                  <Bell className="h-4 w-4 text-[#dc4c3e]" />
+                  Default reminder times
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {defaultNotifyMinutes.map((m) => (
+                    <span
+                      key={m}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#424242] bg-[#323232] px-2.5 py-1 text-[12.5px] font-medium text-[#e0e0e0]"
+                    >
+                      {formatMinutes(m)}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playToggleSound();
+                          updateDefaultNotifyMinutes(
+                            defaultNotifyMinutes.filter((t) => t !== m)
+                          );
+                        }}
+                        className="text-[#8a8a8a] hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="time"
+                    value={newDefaultTime}
+                    onChange={(e) => setNewDefaultTime(e.target.value)}
+                    className="h-9 flex-1 rounded-lg border border-[#3c3c3c] bg-[#202020] px-2.5 text-[13px] text-[#e6e6e6] outline-none [color-scheme:dark]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const mins = timeInputToMinutes(newDefaultTime);
+                      if (mins === null) return;
+                      playAddSound();
+                      updateDefaultNotifyMinutes([...defaultNotifyMinutes, mins]);
+                    }}
+                    className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#dc4c3e] px-3 text-[13px] font-semibold text-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void flushSync()}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#363636] bg-[#262626] text-[14px] font-medium text-white active:bg-[#323232]"
+              >
+                {syncing ? (
+                  <RefreshCw className="h-4 w-4 animate-spin text-[#dc4c3e]" />
+                ) : (
+                  <Cloud className="h-4 w-4 text-[#25b84c]" />
+                )}
+                <span>{syncing ? "Syncing..." : "Sync with database now"}</span>
+              </button>
+            </motion.div>
           )}
         </AnimatePresence>
       </main>
+
+      {/* Mobile Bottom Navigation Bar: To-Do | Reminders | Settings */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around border-t border-[#2f2f2f] bg-[#1e1e1e]/95 backdrop-blur-md pt-1.5 pb-[calc(8px+env(safe-area-inset-bottom))]">
+        {(
+          [
+            { key: "board", label: "To-Do", icon: Columns3 },
+            { key: "reminders", label: "Reminders", icon: Bell },
+            { key: "settings", label: "Settings", icon: Settings },
+          ] as const
+        ).map((item) => {
+          const active = view === item.key || (item.key === "board" && view === "calendar");
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => {
+                if (view !== item.key) playToggleSound();
+                setView(item.key);
+              }}
+              className={`flex flex-col items-center gap-0.5 px-5 py-1 text-[11px] font-medium transition-colors ${
+                active ? "text-[#dc4c3e]" : "text-[#8a8a8a]"
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Quick Add / Edit Modal */}
       <TaskModal
