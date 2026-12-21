@@ -653,7 +653,7 @@ export function RemindersView({
   };
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col px-5 pb-6 overflow-hidden">
+    <div className="mx-auto flex h-full w-full max-w-3xl flex-col px-5 pt-2 pb-6 overflow-hidden">
       {/* Clean Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
