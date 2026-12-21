@@ -24,6 +24,7 @@ import {
   Columns3,
   Plus,
   RefreshCw,
+  RotateCcw,
   Settings,
   Volume2,
   VolumeX,
@@ -75,7 +76,7 @@ function createId() {
 export function TodoWorkspace() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const [view, setView] = useState<"board" | "calendar" | "reminders" | "settings">("board");
+  const [view, setView] = useState<"board" | "calendar" | "completed" | "reminders" | "settings">("board");
   const [daysAhead, setDaysAhead] = useState(5); // Today + Tomorrow + 3 more days
   const [showCompleted, setShowCompleted] = useState(true);
   const [showWeekly, setShowWeekly] = useState(true);
@@ -579,6 +580,18 @@ export function TodoWorkspace() {
   const totalActiveToday = (groupedTasks.byDateActive.get(todayKey) ?? []).length;
   const totalActiveCount = useMemo(
     () => tasks.filter((t) => !t.completed).length,
+    [tasks]
+  );
+
+  const completedTasksList = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.completed)
+        .sort((a, b) => {
+          const at = a.completedAt ? new Date(a.completedAt).getTime() : 0;
+          const bt = b.completedAt ? new Date(b.completedAt).getTime() : 0;
+          return bt - at;
+        }),
     [tasks]
   );
 
@@ -1224,6 +1237,72 @@ export function TodoWorkspace() {
                 onDeleteTask={deleteTask}
               />
             </motion.div>
+          ) : view === "completed" ? (
+            <motion.div
+              key="completed"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className="custom-scrollbar h-full overflow-y-auto px-3.5 pb-6 space-y-2.5"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-[#25b84c]" />
+                <h2 className="text-[18px] font-bold tracking-[-0.01em] text-white">
+                  Completed
+                </h2>
+                <span className="rounded-md bg-[#2a2a2a] px-2 py-0.5 text-[11.5px] font-medium text-[#929292] tabular-nums">
+                  {completedTasksList.length}
+                </span>
+              </div>
+
+              {completedTasksList.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#343434] py-12 text-center">
+                  <p className="text-[13px] text-[#787878]">No completed tasks yet</p>
+                </div>
+              ) : (
+                completedTasksList.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex items-start gap-2.5 rounded-xl border border-[#323232] bg-[#252525] px-3 py-2.5"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Revert to active"
+                      onClick={() => toggleComplete(task.id)}
+                      className="mt-0.5 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-[#25b84c] text-white"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    </button>
+
+                    <div
+                      className="min-w-0 flex-1"
+                      onClick={() => openEditModal(task)}
+                    >
+                      <p className="text-[13.5px] leading-snug text-[#9a9a9a] line-through break-words">
+                        {task.title}
+                      </p>
+                      <p className="mt-1 text-[11px] text-[#707070]">
+                        {task.bucket === "WEEKLY"
+                          ? "Weekly"
+                          : task.dueDate
+                            ? formatShortDate(task.dueDate)
+                            : "Today"}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleComplete(task.id)}
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-[#3a3a3a] bg-[#2f2f2f] px-2 text-[11.5px] font-medium text-[#e0e0e0] active:bg-[#3a3a3a]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Revert</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </motion.div>
           ) : view === "reminders" ? (
             <motion.div
               key="reminders"
@@ -1350,11 +1429,12 @@ export function TodoWorkspace() {
         </AnimatePresence>
       </main>
 
-      {/* Mobile Bottom Navigation Bar: To-Do | Reminders | Settings */}
+      {/* Mobile Bottom Navigation Bar: To-Do | Completed | Reminders | Settings */}
       <nav className="fixed bottom-0 inset-x-0 z-30 flex md:hidden items-center justify-around border-t border-[#2f2f2f] bg-[#1e1e1e]/95 backdrop-blur-md pt-1.5 pb-[calc(8px+env(safe-area-inset-bottom))]">
         {(
           [
             { key: "board", label: "To-Do", icon: Columns3 },
+            { key: "completed", label: "Completed", icon: CheckCircle2 },
             { key: "reminders", label: "Reminders", icon: Bell },
             { key: "settings", label: "Settings", icon: Settings },
           ] as const
@@ -1369,7 +1449,7 @@ export function TodoWorkspace() {
                 if (view !== item.key) playToggleSound();
                 setView(item.key);
               }}
-              className={`flex flex-col items-center gap-0.5 px-5 py-1 text-[11px] font-medium transition-colors ${
+              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[10.5px] font-medium transition-colors ${
                 active ? "text-[#dc4c3e]" : "text-[#8a8a8a]"
               }`}
             >

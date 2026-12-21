@@ -162,7 +162,7 @@ export function MobileTodoView({
     playToggleSound();
   };
 
-  const { weeklyActive, overdueActive, currentDayActive, currentDayDone } = useMemo(() => {
+  const { weeklyActive, overdueActive, currentDayActive } = useMemo(() => {
     const sorted = [...tasks].sort((a, b) => a.position - b.position);
     return {
       weeklyActive: sorted.filter((t) => t.bucket === "WEEKLY" && !t.completed),
@@ -174,12 +174,6 @@ export function MobileTodoView({
           t.bucket === "DATE" &&
           !t.completed &&
           !isOverdueDate(t.dueDate) &&
-          (t.dueDate ?? todayKey) === currentDayKey
-      ),
-      currentDayDone: sorted.filter(
-        (t) =>
-          t.bucket === "DATE" &&
-          t.completed &&
           (t.dueDate ?? todayKey) === currentDayKey
       ),
     };
@@ -601,24 +595,6 @@ export function MobileTodoView({
                                 : currentHeader.title.split(" · ")[0]}
                           </span>
                         </button>
-                      )}
-
-                      {showCompleted && currentDayDone.length > 0 && (
-                        <div className="pt-2 space-y-2 opacity-75">
-                          <p className="px-1 text-[11px] font-medium text-[#757575]">
-                            Completed ({currentDayDone.length})
-                          </p>
-                          {currentDayDone.map((task) => (
-                            <TaskCard
-                              key={task.id}
-                              task={task}
-                              onToggleComplete={onToggleComplete}
-                              onEdit={onEditTask}
-                              onDelete={onDeleteTask}
-                              onMoveTask={onMoveTask}
-                            />
-                          ))}
-                        </div>
                       )}
                     </div>
                   </DroppableZone>
