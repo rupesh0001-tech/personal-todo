@@ -24,7 +24,6 @@ import {
   CheckCircle2,
   Clock,
   Cloud,
-  GripVertical,
   Plus,
   RotateCcw,
   Trash2,
@@ -111,7 +110,11 @@ function SortableReminderRow({
     <div
       ref={setNodeRef}
       style={style}
-      className={`group relative flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-all duration-150 ${
+      {...(draggable ? attributes : {})}
+      {...(draggable ? listeners : {})}
+      className={`group relative flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-all duration-150 select-none ${
+        draggable ? "cursor-grab active:cursor-grabbing touch-manipulation" : ""
+      } ${
         isDragging
           ? "opacity-50 scale-[1.01] border-[#dc4c3e]/70 bg-[#2c2525] shadow-xl z-20"
           : overdue
@@ -119,18 +122,6 @@ function SortableReminderRow({
             : "border-[#353535] bg-[#262626] hover:bg-[#2c2c2c] hover:border-[#464646]"
       }`}
     >
-      {draggable && (
-        <button
-          type="button"
-          data-drag-handle="true"
-          {...attributes}
-          {...listeners}
-          className="mt-1 flex h-6 w-5 items-center justify-center text-[#686868] hover:text-[#bcbcbc] active:text-white touch-none cursor-grab active:cursor-grabbing shrink-0"
-          aria-label="Drag to reorder"
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
-      )}
 
       {reminder.status === "active" ? (
         <motion.button

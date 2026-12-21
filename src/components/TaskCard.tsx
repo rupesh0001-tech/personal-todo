@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Calendar, Flag, GripVertical, Inbox, MoreVertical, Sparkles, Trash2 } from "lucide-react";
+import { Check, Calendar, Flag, Inbox, MoreVertical, Sparkles, Trash2 } from "lucide-react";
 import type { TaskBucket, TaskItem } from "@/lib/types";
 import { PRIORITY_META } from "@/lib/types";
 import { formatShortDate, getOffsetDateKey, getTodayKey, isOverdueDate } from "@/lib/dates";
@@ -92,11 +92,6 @@ export function TaskCard({
           onEdit(task);
         }}
       >
-        {/* Subtle desktop drag cue (dragging works anywhere on the card!) */}
-        {!isOverlay && (
-          <GripVertical className="mt-[3px] -ml-1 hidden md:block h-3.5 w-3.5 shrink-0 text-[#525252] group-hover:text-[#9a9a9a] transition-colors pointer-events-none" />
-        )}
-
         {/* Todoist-style circular priority checkbox */}
         <motion.button
           type="button"
