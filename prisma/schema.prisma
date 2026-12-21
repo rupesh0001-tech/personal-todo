@@ -21,3 +21,19 @@ model Task {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 }
+
+model Reminder {
+  id                  String    @id @default(cuid())
+  title               String
+  description         String?
+  deadline            DateTime?
+  customNotifyMinutes String    @default("[]") // JSON array of minutes from midnight
+  useDefaultTimes     Boolean   @default(true)
+  status              String    @default("active") // "active" | "completed" | "trashed"
+  completedAt         DateTime?
+  trashedAt           DateTime?
+  sortOrder           Int       @default(0)
+  notifyStartDate     String?   // YYYY-MM-DD inclusive start date, null = today
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
