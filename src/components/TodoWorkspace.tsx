@@ -15,6 +15,7 @@ import {
 import { arrayMove } from "@dnd-kit/sortable";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bell,
   CalendarDays,
   CheckCircle2,
   Cloud,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/dates";
 import { KanbanColumn } from "./KanbanColumn";
 import { CalendarView } from "./CalendarView";
+import { RemindersView } from "./RemindersView";
 import { TaskCard } from "./TaskCard";
 import { TaskModal } from "./TaskModal";
 
@@ -54,7 +56,7 @@ function createId() {
 export function TodoWorkspace() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const [view, setView] = useState<"board" | "calendar">("board");
+  const [view, setView] = useState<"board" | "calendar" | "reminders">("board");
   const [daysAhead, setDaysAhead] = useState(5); // Today + Tomorrow + 3 more days
   const [showCompleted, setShowCompleted] = useState(true);
   const [showWeekly, setShowWeekly] = useState(true);
@@ -624,9 +626,9 @@ export function TodoWorkspace() {
           </div>
         </div>
 
-        {/* Center: Smooth Board / Calendar Segmented Toggle */}
+        {/* Center: Smooth Board / Calendar / Reminders Segmented Toggle */}
         <div className="relative flex items-center rounded-lg border border-[#323232] bg-[#252525] p-0.5">
-          {(["board", "calendar"] as const).map((tab) => {
+          {(["board", "calendar", "reminders"] as const).map((tab) => {
             const active = view === tab;
             return (
               <button
@@ -646,8 +648,10 @@ export function TodoWorkspace() {
                 )}
                 {tab === "board" ? (
                   <Columns3 className="h-3.5 w-3.5" />
-                ) : (
+                ) : tab === "calendar" ? (
                   <CalendarDays className="h-3.5 w-3.5" />
+                ) : (
+                  <Bell className="h-3.5 w-3.5" />
                 )}
                 <span className="capitalize">{tab}</span>
               </button>
@@ -896,7 +900,7 @@ export function TodoWorkspace() {
                 </DragOverlay>
               </DndContext>
             </motion.div>
-          ) : (
+          ) : view === "calendar" ? (
             <motion.div
               key="calendar"
               initial={{ opacity: 0, y: 6 }}
@@ -914,6 +918,17 @@ export function TodoWorkspace() {
                 onEditTask={openEditModal}
                 onDeleteTask={deleteTask}
               />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="reminders"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className="h-full min-h-0"
+            >
+              <RemindersView />
             </motion.div>
           )}
         </AnimatePresence>
