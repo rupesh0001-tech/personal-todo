@@ -12,6 +12,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import {
   addMonths,
   eachDayOfInterval,
@@ -192,6 +193,122 @@ function CalendarCell({
   );
 }
 
+function SelectedDayPanel({
+  selectedDateKey,
+  selectedHeader,
+  selectedDayTasks,
+  composerOpen,
+  onOpenComposer,
+  onCloseComposer,
+  onAddTask,
+  onToggleComplete,
+  onEditTask,
+  onDeleteTask,
+}: {
+  selectedDateKey: string;
+  selectedHeader: { title: string; isToday: boolean; isTomorrow: boolean };
+  selectedDayTasks: TaskItem[];
+  composerOpen: boolean;
+  onOpenComposer: () => void;
+  onCloseComposer: () => void;
+  onAddTask: (data: {
+    title: string;
+    description: string;
+    priority: TaskPriority;
+    label: string;
+    bucket: "WEEKLY" | "DATE";
+    dueDate: string | null;
+  }) => void;
+  onToggleComplete: (id: string) => void;
+  onEditTask: (task: TaskItem) => void;
+  onDeleteTask: (id: string) => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `panel-${selectedDateKey}`,
+    data: { dateKey: selectedDateKey, target: "panel" },
+  });
+
+  return (
+    <motion.div
+      ref={setNodeRef}
+      layout
+      className={`flex w-full lg:w-[320px] shrink-0 flex-col rounded-xl border p-4 transition-colors duration-150 ${
+        isOver
+          ? "border-[#dc4c3e]/70 bg-[#2a2323] ring-1 ring-[#dc4c3e]/50"
+          : "border-[#323232] bg-[#232323]"
+      }`}
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <h3 className="text-[14px] font-semibold text-white">
+            {selectedHeader.title}
+          </h3>
+          <p className="text-[11.5px] text-[#848484]">
+            {selectedDayTasks.length}{" "}
+            {selectedDayTasks.length === 1 ? "task" : "tasks"} · Drag between calendar &amp; list
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenComposer}
+          className="flex h-7 w-7 items-center justify-center rounded-md bg-[#dc4c3e] text-white hover:bg-[#e5594c] transition-colors cursor-pointer"
+          aria-label="Add task for selected date"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="custom-scrollbar flex-1 space-y-2 overflow-y-auto pr-0.5">
+        <SortableContext
+          items={selectedDayTasks.map((t) => t.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {selectedDayTasks.map((task) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              onToggleComplete={onToggleComplete}
+              onEdit={onEditTask}
+              onDelete={onDeleteTask}
+            />
+          ))}
+        </SortableContext>
+
+        {selectedDayTasks.length === 0 && !composerOpen && (
+          <div className="rounded-[10px] border border-dashed border-[#383838] px-3 py-6 text-center">
+            <p className="text-[12px] text-[#707070]">
+              {isOver ? "Drop task here" : "Nothing scheduled for this day"}
+            </p>
+          </div>
+        )}
+
+        <div className="pt-1">
+          <InlineTaskComposer
+            isOpen={composerOpen}
+            onOpen={onOpenComposer}
+            onClose={onCloseComposer}
+            onSubmit={(data) =>
+              onAddTask({
+                ...data,
+                bucket: "DATE",
+                dueDate: selectedDateKey,
+              })
+            }
+            targetLabel={
+              selectedHeader.isToday
+                ? "Today"
+                : selectedHeader.isTomorrow
+                  ? "Tomorrow"
+                  : selectedHeader.title.split(" · ")[0]
+            }
+            isToday={selectedHeader.isToday}
+          />
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 export function CalendarView({
   tasks,
   showCompleted,
@@ -243,7 +360,10 @@ export function CalendarView({
 
   const handleDragEnd = (event: DragEndEvent) => {
     const task = event.active.data.current?.task as TaskItem | undefined;
-    const targetDateKey = event.over?.data.current?.dateKey as string | undefined;
+    const overData = event.over?.data.current as
+      | { dateKey?: string; task?: TaskItem }
+      | undefined;
+    const targetDateKey = overData?.dateKey ?? overData?.task?.dueDate ?? undefined;
     setActiveTask(null);
     if (task && targetDateKey && task.dueDate !== targetDateKey) {
       onMoveTaskToDate(task.id, targetDateKey);
@@ -334,74 +454,19 @@ export function CalendarView({
           </div>
         </div>
 
-        {/* Selected Day Panel */}
-        <motion.div
-          layout
-          className="flex w-full lg:w-[320px] shrink-0 flex-col rounded-xl border border-[#323232] bg-[#232323] p-4"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h3 className="text-[14px] font-semibold text-white">
-                {selectedHeader.title}
-              </h3>
-              <p className="text-[11.5px] text-[#848484]">
-                {selectedDayTasks.length}{" "}
-                {selectedDayTasks.length === 1 ? "task" : "tasks"} · Drag tasks onto any date
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setComposerOpen(true)}
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-[#dc4c3e] text-white hover:bg-[#e5594c] transition-colors cursor-pointer"
-              aria-label="Add task for selected date"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="custom-scrollbar flex-1 space-y-2 overflow-y-auto pr-0.5">
-            {selectedDayTasks.map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                onToggleComplete={onToggleComplete}
-                onEdit={onEditTask}
-                onDelete={onDeleteTask}
-              />
-            ))}
-
-            {selectedDayTasks.length === 0 && !composerOpen && (
-              <div className="rounded-[10px] border border-dashed border-[#383838] px-3 py-6 text-center">
-                <p className="text-[12px] text-[#707070]">
-                  Nothing scheduled for this day
-                </p>
-              </div>
-            )}
-
-            <div className="pt-1">
-              <InlineTaskComposer
-                isOpen={composerOpen}
-                onOpen={() => setComposerOpen(true)}
-                onClose={() => setComposerOpen(false)}
-                onSubmit={(data) =>
-                  onAddTask({
-                    ...data,
-                    bucket: "DATE",
-                    dueDate: selectedDateKey,
-                  })
-                }
-                targetLabel={
-                  selectedHeader.isToday
-                    ? "Today"
-                    : selectedHeader.isTomorrow
-                      ? "Tomorrow"
-                      : selectedHeader.title.split(" · ")[0]
-                }
-                isToday={selectedHeader.isToday}
-              />
-            </div>
-          </div>
-        </motion.div>
+        {/* Selected Day Panel (droppable + draggable cards) */}
+        <SelectedDayPanel
+          selectedDateKey={selectedDateKey}
+          selectedHeader={selectedHeader}
+          selectedDayTasks={selectedDayTasks}
+          composerOpen={composerOpen}
+          onOpenComposer={() => setComposerOpen(true)}
+          onCloseComposer={() => setComposerOpen(false)}
+          onAddTask={onAddTask}
+          onToggleComplete={onToggleComplete}
+          onEditTask={onEditTask}
+          onDeleteTask={onDeleteTask}
+        />
       </div>
 
       <DragOverlay dropAnimation={null}>
