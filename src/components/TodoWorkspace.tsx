@@ -64,7 +64,7 @@ import { TaskModal } from "./TaskModal";
 
 const STORAGE_KEY = "taskflow_memory_tasks_v1";
 const DEFAULT_TIMES_KEY = "taskflow_default_notify_minutes_v1";
-const SYNC_INTERVAL_MS = 5_000; // 5 second background DB sync
+const SYNC_DEBOUNCE_MS = 600; // Event-driven debounced DB sync (zero polling!)
 
 function createId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -103,12 +103,13 @@ export function TodoWorkspace() {
   // Sync tracking (in-memory first, DB sync every 60s)
   const dirtyIdsRef = useRef<Set<string>>(new Set());
   const deletedIdsRef = useRef<Set<string>>(new Set());
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tasksRef = useRef<TaskItem[]>([]);
   const [dirtyCount, setDirtyCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
-  const [secondsToSync, setSecondsToSync] = useState(5);
 
   useEffect(() => {
     tasksRef.current = tasks;
@@ -179,13 +180,21 @@ export function TodoWorkspace() {
       });
   }, []);
 
-  // Batched sync to SQLite via Prisma
+  // Batched event-driven sync to Render PostgreSQL
   const flushSync = useCallback(
     async (options?: { keepalive?: boolean; silent?: boolean }) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+
       const dirtyIds = Array.from(dirtyIdsRef.current);
       const deletedIds = Array.from(deletedIdsRef.current);
       if (dirtyIds.length === 0 && deletedIds.length === 0) {
-        setSecondsToSync(5);
         return;
       }
 
@@ -209,9 +218,14 @@ export function TodoWorkspace() {
         updateDirtyCount();
         setLastSyncedAt(new Date());
         setSyncError(false);
-        setSecondsToSync(5);
       } catch {
         setSyncError(true);
+        // Retry once after backoff if still online
+        if (!options?.keepalive && typeof navigator !== "undefined" && navigator.onLine) {
+          retryTimerRef.current = setTimeout(() => {
+            void flushSync({ silent: true });
+          }, 8000);
+        }
       } finally {
         if (!options?.silent) setSyncing(false);
       }
@@ -219,16 +233,20 @@ export function TodoWorkspace() {
     [updateDirtyCount]
   );
 
-  // 1-minute periodic sync loop + countdown indicator
+  // Schedule debounced sync 600ms after any local change (zero idle DB calls!)
   useEffect(() => {
-    const syncTimer = setInterval(() => {
+    if (dirtyCount === 0) return;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
       void flushSync();
-    }, SYNC_INTERVAL_MS);
+    }, SYNC_DEBOUNCE_MS);
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, [dirtyCount, tasks, flushSync]);
 
-    const tickTimer = setInterval(() => {
-      setSecondsToSync((prev) => (prev <= 1 ? 5 : prev - 1));
-    }, 1000);
-
+  // Flush pending changes immediately on app hide, unload, or network reconnect
+  useEffect(() => {
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         void flushSync({ keepalive: true, silent: true });
@@ -239,14 +257,20 @@ export function TodoWorkspace() {
       void flushSync({ keepalive: true, silent: true });
     };
 
+    const onOnline = () => {
+      void flushSync({ silent: true });
+    };
+
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("online", onOnline);
 
     return () => {
-      clearInterval(syncTimer);
-      clearInterval(tickTimer);
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("online", onOnline);
     };
   }, [flushSync]);
 
@@ -833,7 +857,7 @@ export function TodoWorkspace() {
             onClick={() => void flushSync()}
             title={
               dirtyCount > 0
-                ? `${dirtyCount} pending changes · Auto-syncs every 5s. Click to sync now.`
+                ? `${dirtyCount} pending changes · Auto-syncs after edits. Click to sync now.`
                 : lastSyncedAt
                   ? `Synced at ${lastSyncedAt.toLocaleTimeString()}`
                   : "In-memory ready"
@@ -859,7 +883,7 @@ export function TodoWorkspace() {
                 : syncError
                   ? "Retry sync"
                   : dirtyCount > 0
-                    ? `${dirtyCount} unsaved · ${secondsToSync}s`
+                    ? `Saving ${dirtyCount}…`
                     : "Synced"}
             </span>
             <span className="tabular-nums sm:hidden">

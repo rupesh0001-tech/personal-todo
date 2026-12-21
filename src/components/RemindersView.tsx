@@ -53,7 +53,7 @@ type ListTab = "active" | "completed" | "trash";
 
 const STORAGE_KEY = "taskflow_reminders_v1";
 const DEFAULT_NOTIFY_MINUTES = [540, 1080];
-const SYNC_INTERVAL_MS = 5_000;
+const SYNC_DEBOUNCE_MS = 600;
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
 function createId() {
@@ -277,6 +277,7 @@ export function RemindersView({
 
   const dirtyIdsRef = useRef<Set<string>>(new Set());
   const deletedIdsRef = useRef<Set<string>>(new Set());
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const remindersRef = useRef<ReminderItem[]>([]);
   const [dirtyCount, setDirtyCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
@@ -384,6 +385,10 @@ export function RemindersView({
 
   const flushSync = useCallback(
     async (keepalive = false) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
       const dirtyIds = Array.from(dirtyIdsRef.current);
       const deletedIds = Array.from(deletedIdsRef.current);
       if (dirtyIds.length === 0 && deletedIds.length === 0) return;
@@ -406,7 +411,7 @@ export function RemindersView({
         for (const id of deletedIds) deletedIdsRef.current.delete(id);
         updateDirtyCount();
       } catch {
-        // Retry next cycle
+        // Retry automatically on reconnect or next edit
       } finally {
         if (!keepalive) setSyncing(false);
       }
@@ -414,8 +419,19 @@ export function RemindersView({
     [updateDirtyCount]
   );
 
+  // Event-driven 600ms debounced sync (zero polling!)
   useEffect(() => {
-    const syncTimer = setInterval(() => void flushSync(), SYNC_INTERVAL_MS);
+    if (dirtyCount === 0) return;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      void flushSync();
+    }, SYNC_DEBOUNCE_MS);
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, [dirtyCount, reminders, flushSync]);
+
+  useEffect(() => {
     const purgeTimer = setInterval(runAutoPurge, PURGE_INTERVAL_MS);
     const clockTimer = setInterval(() => setNow(new Date()), 60_000);
 
@@ -423,16 +439,19 @@ export function RemindersView({
       if (document.visibilityState === "hidden") void flushSync(true);
     };
     const onUnload = () => void flushSync(true);
+    const onOnline = () => void flushSync();
 
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("online", onOnline);
 
     return () => {
-      clearInterval(syncTimer);
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       clearInterval(purgeTimer);
       clearInterval(clockTimer);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("online", onOnline);
     };
   }, [flushSync, runAutoPurge]);
 
