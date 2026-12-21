@@ -23,7 +23,9 @@ import {
   Columns3,
   Plus,
   RefreshCw,
-  SlidersHorizontal,
+  Settings,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { TaskBucket, TaskItem, TaskPriority } from "@/lib/types";
@@ -37,6 +39,16 @@ import {
   isOverdueDate,
   parseColumnId,
 } from "@/lib/dates";
+import {
+  isSoundsEnabled,
+  playAddSound,
+  playCompleteSound,
+  playDeleteSound,
+  playDropSound,
+  playRestoreSound,
+  playToggleSound,
+  setSoundsEnabled,
+} from "@/lib/sounds";
 import { KanbanColumn } from "./KanbanColumn";
 import { CalendarView } from "./CalendarView";
 import { RemindersView } from "./RemindersView";
@@ -60,7 +72,10 @@ export function TodoWorkspace() {
   const [daysAhead, setDaysAhead] = useState(5); // Today + Tomorrow + 3 more days
   const [showCompleted, setShowCompleted] = useState(true);
   const [showWeekly, setShowWeekly] = useState(true);
-  const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [soundsOn, setSoundsOn] = useState(true);
+  const [reminderCreateSignal, setReminderCreateSignal] = useState(0);
 
   // Composer state (which Kanban column currently shows its inline composer)
   const [openComposerColumn, setOpenComposerColumn] = useState<string | null>(null);
@@ -245,17 +260,25 @@ export function TodoWorkspace() {
     return () => window.removeEventListener("keydown", handleKey);
   }, []);
 
-  // Close display popover on outside click
+  // Close settings / add popovers on outside click
   useEffect(() => {
-    if (!displayMenuOpen) return;
+    setSoundsOn(isSoundsEnabled());
+  }, []);
+
+  useEffect(() => {
+    if (!settingsMenuOpen && !addMenuOpen) return;
     const onClick = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-display-menu]")) {
-        setDisplayMenuOpen(false);
+      const target = e.target as HTMLElement;
+      if (settingsMenuOpen && !target.closest("[data-settings-menu]")) {
+        setSettingsMenuOpen(false);
+      }
+      if (addMenuOpen && !target.closest("[data-add-menu]")) {
+        setAddMenuOpen(false);
       }
     };
     window.addEventListener("mousedown", onClick);
     return () => window.removeEventListener("mousedown", onClick);
-  }, [displayMenuOpen]);
+  }, [settingsMenuOpen, addMenuOpen]);
 
   // CRUD actions (100% in-memory instant)
   const addTask = useCallback(
@@ -290,6 +313,7 @@ export function TodoWorkspace() {
 
       setTasks((prev) => [...prev, newTask]);
       markDirty([newTask.id]);
+      playAddSound();
     },
     [markDirty]
   );
@@ -353,6 +377,7 @@ export function TodoWorkspace() {
       markDirty([id]);
 
       if (nextCompleted) {
+        playCompleteSound();
         toast("1 task completed", {
           icon: <CheckCircle2 className="h-4 w-4 text-[#25b84c]" />,
           action: {
@@ -366,9 +391,12 @@ export function TodoWorkspace() {
                 )
               );
               markDirty([id]);
+              playRestoreSound();
             },
           },
         });
+      } else {
+        playRestoreSound();
       }
     },
     [markDirty]
@@ -381,6 +409,7 @@ export function TodoWorkspace() {
 
       setTasks((prev) => prev.filter((t) => t.id !== id));
       markDeleted(id);
+      playDeleteSound();
 
       toast("Task deleted", {
         action: {
@@ -388,6 +417,7 @@ export function TodoWorkspace() {
           onClick: () => {
             setTasks((prev) => [...prev, snapshot]);
             markDirty([snapshot.id]);
+            playRestoreSound();
           },
         },
       });
@@ -427,6 +457,7 @@ export function TodoWorkspace() {
         )
       );
       markDirty([taskId]);
+      playDropSound();
       toast(`Moved to ${formatShortDate(dateKey)}`);
     },
     [markDirty]
@@ -611,6 +642,7 @@ export function TodoWorkspace() {
     });
 
     if (restoringFromCompleted) {
+      playRestoreSound();
       const colLabel =
         targetCol === "WEEKLY"
           ? "Weekly"
@@ -618,6 +650,8 @@ export function TodoWorkspace() {
             ? formatShortDate(dueDate)
             : "active list";
       toast(`Task restored to ${colLabel}`);
+    } else {
+      playDropSound();
     }
   };
 
@@ -637,55 +671,49 @@ export function TodoWorkspace() {
     <div className="flex h-screen w-full flex-col overflow-hidden bg-[#1e1e1e] text-[#ececec]">
       {/* Minimal Top Header — NO sidebar */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#2c2c2c] px-5 bg-[#1e1e1e]/95 backdrop-blur-sm z-20">
-        {/* Left: Brand & Today summary */}
+        {/* Left: Brand mark + Board / Calendar / Reminders Toggle */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#dc4c3e] text-white shadow-[0_2px_10px_rgba(220,76,62,0.35)]">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#dc4c3e] text-white shadow-[0_2px_10px_rgba(220,76,62,0.35)]">
             <CheckCircle2 className="h-4 w-4 stroke-[2.5]" />
           </div>
-          <div className="flex items-baseline gap-2.5 min-w-0">
-            <h1 className="text-[17px] font-bold tracking-[-0.02em] text-white truncate">
-              Today
-            </h1>
-            <span className="hidden sm:inline text-[12px] text-[#848484] tabular-nums">
-              {totalActiveToday} today · {totalActiveCount} total
-            </span>
+
+          <div className="relative flex items-center rounded-lg border border-[#323232] bg-[#252525] p-0.5">
+            {(["board", "calendar", "reminders"] as const).map((tab) => {
+              const active = view === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => {
+                    if (view !== tab) playToggleSound();
+                    setView(tab);
+                  }}
+                  className={`relative z-10 flex h-7 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium transition-colors cursor-pointer ${
+                    active ? "text-white" : "text-[#8e8e8e] hover:text-[#d0d0d0]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="activeViewPill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 -z-10 rounded-md bg-[#363636] shadow-sm"
+                    />
+                  )}
+                  {tab === "board" ? (
+                    <Columns3 className="h-3.5 w-3.5" />
+                  ) : tab === "calendar" ? (
+                    <CalendarDays className="h-3.5 w-3.5" />
+                  ) : (
+                    <Bell className="h-3.5 w-3.5" />
+                  )}
+                  <span className="capitalize">{tab}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Center: Smooth Board / Calendar / Reminders Segmented Toggle */}
-        <div className="relative flex items-center rounded-lg border border-[#323232] bg-[#252525] p-0.5">
-          {(["board", "calendar", "reminders"] as const).map((tab) => {
-            const active = view === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setView(tab)}
-                className={`relative z-10 flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] font-medium transition-colors cursor-pointer ${
-                  active ? "text-white" : "text-[#8e8e8e] hover:text-[#d0d0d0]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="activeViewPill"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-md bg-[#363636] shadow-sm"
-                  />
-                )}
-                {tab === "board" ? (
-                  <Columns3 className="h-3.5 w-3.5" />
-                ) : tab === "calendar" ? (
-                  <CalendarDays className="h-3.5 w-3.5" />
-                ) : (
-                  <Bell className="h-3.5 w-3.5" />
-                )}
-                <span className="capitalize">{tab}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right: Sync status, Display options, Quick Add */}
+        {/* Right: Sync pill, '+' icon menu (Task / Reminder), Settings icon */}
         <div className="flex items-center gap-2 shrink-0">
           {/* In-memory sync pill */}
           <button
@@ -695,10 +723,10 @@ export function TodoWorkspace() {
               dirtyCount > 0
                 ? `${dirtyCount} pending changes · Auto-syncs every 60s. Click to sync now.`
                 : lastSyncedAt
-                  ? `Synced with SQLite at ${lastSyncedAt.toLocaleTimeString()}`
+                  ? `Synced at ${lastSyncedAt.toLocaleTimeString()}`
                   : "In-memory ready"
             }
-            className={`hidden md:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
+            className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors cursor-pointer ${
               syncError
                 ? "border-[#dc4c3e]/40 bg-[#dc4c3e]/10 text-[#ff7066]"
                 : dirtyCount > 0
@@ -724,26 +752,111 @@ export function TodoWorkspace() {
             </span>
           </button>
 
-          {/* Display popover */}
-          <div className="relative" data-display-menu>
+          {/* Icon-only '+' button: Create Task or Reminder */}
+          <div className="relative" data-add-menu>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              onClick={() => {
+                playToggleSound();
+                setAddMenuOpen((o) => !o);
+                setSettingsMenuOpen(false);
+              }}
+              aria-label="Create task or reminder"
+              title="Create task or reminder"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#dc4c3e] text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+            </motion.button>
+
+            <AnimatePresence>
+              {addMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                  transition={{ duration: 0.12 }}
+                  className="absolute right-0 top-10 z-40 w-44 rounded-xl border border-[#3a3a3a] bg-[#262626] p-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      playToggleSound();
+                      openQuickAdd();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-[#e8e8e8] hover:bg-[#343434] transition-colors cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-[#dc4c3e]" />
+                    <span>New task</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      playToggleSound();
+                      setView("reminders");
+                      setReminderCreateSignal((s) => s + 1);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-[#e8e8e8] hover:bg-[#343434] transition-colors cursor-pointer"
+                  >
+                    <Bell className="h-4 w-4 text-[#2F6FEB]" />
+                    <span>New reminder</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Settings icon on the very right */}
+          <div className="relative" data-settings-menu>
             <button
               type="button"
-              onClick={() => setDisplayMenuOpen((o) => !o)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#323232] bg-[#252525] px-2.5 text-[12.5px] font-medium text-[#cfcfcf] hover:bg-[#303030] hover:text-white transition-colors cursor-pointer"
+              onClick={() => {
+                playToggleSound();
+                setSettingsMenuOpen((o) => !o);
+                setAddMenuOpen(false);
+              }}
+              aria-label="Settings"
+              title="Settings"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#323232] bg-[#252525] text-[#bdbdbd] hover:bg-[#303030] hover:text-white transition-colors cursor-pointer"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Display</span>
+              <Settings className="h-4 w-4" />
             </button>
 
             <AnimatePresence>
-              {displayMenuOpen && (
+              {settingsMenuOpen && (
                 <motion.div
                   initial={{ opacity: 0, y: 4, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.97 }}
                   transition={{ duration: 0.12 }}
-                  className="absolute right-0 top-10 z-40 w-56 rounded-xl border border-[#3a3a3a] bg-[#262626] p-3 shadow-[0_14px_36px_rgba(0,0,0,0.55)] space-y-3"
+                  className="absolute right-0 top-10 z-40 w-60 rounded-xl border border-[#3a3a3a] bg-[#262626] p-3 shadow-[0_14px_36px_rgba(0,0,0,0.55)] space-y-3"
                 >
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7e7e7e]">
+                    Settings
+                  </p>
+                  <label className="flex items-center justify-between text-[12.5px] text-[#e0e0e0] cursor-pointer">
+                    <span className="inline-flex items-center gap-1.5">
+                      {soundsOn ? (
+                        <Volume2 className="h-3.5 w-3.5 text-[#25b84c]" />
+                      ) : (
+                        <VolumeX className="h-3.5 w-3.5 text-[#8a8a8a]" />
+                      )}
+                      UI sounds
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={soundsOn}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setSoundsOn(next);
+                        setSoundsEnabled(next);
+                        if (next) playToggleSound();
+                      }}
+                      className="accent-[#dc4c3e] h-4 w-4 cursor-pointer"
+                    />
+                  </label>
                   <label className="flex items-center justify-between text-[12.5px] text-[#e0e0e0] cursor-pointer">
                     <span>Show completed</span>
                     <input
@@ -771,7 +884,10 @@ export function TodoWorkspace() {
                         <button
                           key={n}
                           type="button"
-                          onClick={() => setDaysAhead(n)}
+                          onClick={() => {
+                            playToggleSound();
+                            setDaysAhead(n);
+                          }}
                           className={`flex-1 rounded-md py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
                             daysAhead === n
                               ? "bg-[#dc4c3e] text-white"
@@ -787,17 +903,6 @@ export function TodoWorkspace() {
               )}
             </AnimatePresence>
           </div>
-
-          {/* Primary + Add task button */}
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.95 }}
-            onClick={openQuickAdd}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#dc4c3e] px-3 text-[12.5px] font-semibold text-white hover:bg-[#e5594c] shadow-[0_2px_10px_rgba(220,76,62,0.3)] transition-colors cursor-pointer"
-          >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span className="hidden sm:inline">Add task</span>
-          </motion.button>
         </div>
       </header>
 
@@ -954,22 +1059,10 @@ export function TodoWorkspace() {
               transition={{ duration: 0.16, ease: "easeOut" }}
               className="h-full min-h-0"
             >
-              <RemindersView />
+              <RemindersView openCreateSignal={reminderCreateSignal} />
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Subtle Floating '+' FAB in canvas for instant Today task creation */}
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.94 }}
-          onClick={openQuickAdd}
-          title="Quick add task for Today (Q)"
-          className="fixed bottom-6 right-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[#dc4c3e] text-white shadow-[0_8px_24px_rgba(220,76,62,0.45)] hover:bg-[#e5594c] transition-colors cursor-pointer"
-        >
-          <Plus className="h-5 w-5 stroke-[2.5]" />
-        </motion.button>
       </main>
 
       {/* Quick Add / Edit Modal */}
