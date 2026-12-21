@@ -1,7 +1,14 @@
 import type { NextConfig } from "next";
 
+const isCapacitor = process.env.CAPACITOR_BUILD === "1";
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  ...(isCapacitor
+    ? {
+        output: "export",
+        images: { unoptimized: true },
+      }
+    : {}),
   turbopack: {
     rules: {
       "*.css": {

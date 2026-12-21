@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">To Do Reminder</string>
+    <string name="title_activity_main">To Do Reminder</string>
+    <string name="package_name">in.rupeshhh.todoreminder</string>
+    <string name="custom_url_scheme">in.rupeshhh.todoreminder</string>
+</resources>
